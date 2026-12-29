@@ -85,7 +85,15 @@ body.export-busy #cancelVideoRender{pointer-events:auto;opacity:1}
 @media(max-width:1100px){.brand{min-width:180px}.brand small{display:none}.project-title{width:140px}.timeline{grid-template-columns:160px minmax(0,1fr)}.timeline-zoom-control span{display:none}}
 @media(max-height:700px){.app{grid-template-rows:52px 42px minmax(150px,1fr) 6px var(--timeline-height)}.bottom{grid-template-rows:42px minmax(0,1fr)}}
 </style>
-<style>.clip.camera-key{top:13px!important;height:18px!important;min-width:14px!important;padding:0!important;border:0!important;background:transparent!important;color:#f2d394!important;overflow:visible!important;font-size:17px!important;line-height:18px!important;cursor:grab!important;text-shadow:0 0 7px #f0c568aa}.clip.camera-key.selected{outline:none!important;color:#fff0bf!important;text-shadow:0 0 10px #f3d37e}.clip.camera-key .clip-trim{display:none!important}.track-label[data-track-id="camera-main"]{border-left:2px solid #c7a969}</style><style>.ambience-preset-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:6px 0 10px}.ambience-preset-grid .chip{width:100%;text-align:left;justify-content:flex-start;min-height:34px}.ambience-preset-grid .chip:disabled{opacity:.55;cursor:progress}.clip.audio .clip-trim{width:11px;background:#d9bd7aee;box-shadow:0 0 0 1px #17191c88}</style></head>
+<style>.clip.camera-key{top:13px!important;height:18px!important;min-width:14px!important;padding:0!important;border:0!important;background:transparent!important;color:#f2d394!important;overflow:visible!important;font-size:17px!important;line-height:18px!important;cursor:grab!important;text-shadow:0 0 7px #f0c568aa}.clip.camera-key.selected{outline:none!important;color:#fff0bf!important;text-shadow:0 0 10px #f3d37e}.clip.camera-key .clip-trim{display:none!important}.track-label[data-track-id="camera-main"]{border-left:2px solid #c7a969}</style><style>.ambience-preset-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:6px 0 10px}.ambience-preset-grid .chip{width:100%;text-align:left;justify-content:flex-start;min-height:34px}.ambience-preset-grid .chip:disabled{opacity:.55;cursor:progress}.clip.audio .clip-trim{width:11px;background:#d9bd7aee;box-shadow:0 0 0 1px #17191c88}</style>
+<style id="lumen-billboard-timeline-refinements">
+.lumen-bb-object-settings{margin:12px 0 16px;padding:10px;border:1px solid #343b3d;border-radius:7px;background:linear-gradient(145deg,#171c1f,#111517)}
+.lumen-bb-object-settings .category:first-child{margin-top:0}
+.lumen-bb-object-settings .field input[type="number"]{width:100%;min-width:0}
+.lumen-bb-object-settings .render-note{margin-top:8px}
+#inspector .heading{letter-spacing:.01em}
+</style>
+</head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="mark">✳</div><div><strong>LUMEN STUDIO</strong><small>VISUAL SHOW DESIGN</small></div></div><input id="projectName" class="project-title" value="Aurora — Konzept 01" aria-label="Projektname"><button class="btn icon layout-toggle" id="toggleLeft" type="button" title="Linke Seitenleiste einklappen">‹</button><button class="btn icon layout-toggle" id="toggleRight" type="button" title="Rechte Seitenleiste einklappen">›</button><button class="btn" id="projectManagerBtn" type="button">Projekte</button><div class="top-spacer"></div><div class="status"><span class="dot"></span><span id="saveStatus">Lokal gespeichert</span></div><button class="btn icon" id="undoBtn" title="Rückgängig · Strg+Z">↶</button><button class="btn icon" id="redoBtn" title="Wiederholen · Strg+Y">↷</button><button class="btn" id="openBtn">Öffnen</button><button class="btn" id="saveBtn">Speichern</button><button class="btn primary" id="exportBtn">Projekt exportieren&nbsp; ↗</button><input id="fileInput" class="hidden" type="file" accept=".json,.lumen,application/json"></header>
 <nav class="nav"><button class="active" data-mode="overview">Übersicht</button><button data-mode="product">Produkt</button><button data-mode="package">Verpackung</button><button data-mode="billboard">Werbetafel</button><button data-mode="effects">Feuerwerk</button><button data-mode="show">Show-Editor</button><button data-mode="render">Render &amp; Export</button><div class="step">WORKFLOW <i class="done"></i><i class="done"></i><i></i></div></nav>
@@ -1170,6 +1178,280 @@ window.addEventListener('keydown', event => {
     lumenPasteEffectsAtPlayhead();
   }
 }, true);
+
+// Lumen Studio additions: billboard editor separation + snapping for audio/text + billboard timeline clipboard.
+(function installLumenBillboardTimelineRefinements(){
+  // --- Billboard: left side controls the physical display; right side controls selected content. ---
+  function lumenBillboardObjectMarkup(){
+    const bb=state.billboard;
+    const presets=['Horizontale LED','Panorama LED','Hochformat Display','Freistehender Pylon','Modulare Displaywand','Gebogene Fläche','Bühnenleinwand'];
+    return `<section class="lumen-bb-object-settings" data-lumen-bb-settings>
+      <div class="category">WERBETAFEL · GEHÄUSE</div>
+      <div class="field"><label>Vorlage</label><select id="bbPresetSide">${presets.map(v=>`<option value="${esc(v)}" ${bb.preset===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+      <div class="two">
+        <div class="field"><label>Breite · m</label><input id="bbWidthSide" type="number" min="1.2" max="12" step=".1" value="${bb.width}"></div>
+        <div class="field"><label>Höhe · m</label><input id="bbHeightSide" type="number" min=".8" max="8" step=".1" value="${bb.height}"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Tiefe · m</label><input id="bbDepthSide" type="number" min=".08" max="1.5" step=".02" value="${bb.depth}"></div>
+        <div class="field"><label>Rahmenfarbe</label><input id="bbFrameColorSide" type="color" value="${bb.frameColor}"></div>
+      </div>
+      <div class="category">POSITION IN DER SHOW</div>
+      <div class="two">
+        <div class="field"><label>X</label><input id="bbPosXSide" type="number" step=".1" value="${bb.position[0]}"></div>
+        <div class="field"><label>Y</label><input id="bbPosYSide" type="number" step=".1" value="${bb.position[1]}"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Z</label><input id="bbPosZSide" type="number" step=".1" value="${bb.position[2]}"></div>
+        <div class="field"><label>Drehung Y · °</label><input id="bbYawSide" type="number" min="-180" max="180" step="1" value="${(bb.rotationY*180/Math.PI).toFixed(1)}"></div>
+      </div>
+      <div class="render-note">Gehäusegröße und Rahmen werden links eingestellt. Texte, Grafiken und Animationen bearbeitest du nach Auswahl rechts.</div>
+    </section>`;
+  }
+  function lumenApplyBillboardDesignTransform(){
+    const bb=state.billboard;
+    if(state.mode==='billboard'&&modelRoot){
+      const base=initial.billboard.position||[3.8,-1.15,-3.6];
+      modelRoot.position.set((bb.position?.[0]||0)-base[0],(bb.position?.[1]||0)-base[1],(bb.position?.[2]||0)-base[2]);
+      const local= modelRoot.children?.find(o=>o.userData?.billboardDims);
+      if(local)local.rotation.y=bb.rotationY||0;
+    }
+    updateBillboardSurface();
+    invalidateRender();
+  }
+  const lumenOriginalRenderSidebar=renderSidebar;
+  renderSidebar=function(...args){
+    const result=lumenOriginalRenderSidebar.apply(this,args);
+    if(state.mode!=='billboard')return result;
+    const side=$('#sidebar');
+    if(!side)return result;
+    side.querySelector('[data-lumen-bb-settings]')?.remove();
+    const desc=side.querySelector('.description');
+    if(desc)desc.insertAdjacentHTML('afterend',lumenBillboardObjectMarkup());
+    const bb=state.billboard;
+    const $id=id=>side.querySelector('#'+id);
+    const setNumber=(id,fn)=>$id(id)?.addEventListener('input',e=>{fn(Number(e.target.value));lumenApplyBillboardDesignTransform();changed(id.includes('Width')||id.includes('Height')||id.includes('Depth'))});
+    $id('bbPresetSide')?.addEventListener('change',e=>{
+      bb.preset=e.target.value;
+      if(e.target.value.includes('Hochformat')||e.target.value.includes('Pylon')){bb.width=2.2;bb.height=4.2}
+      else if(e.target.value.includes('Bühnen')){bb.width=6.4;bb.height=3.1}
+      else if(e.target.value.includes('Panorama')){bb.width=5.8;bb.height=2.35}
+      else if(e.target.value.includes('Modulare')){bb.width=5.2;bb.height=2.8}
+      else{bb.width=4.8;bb.height=2.55}
+      if($id('bbWidthSide'))$id('bbWidthSide').value=bb.width;
+      if($id('bbHeightSide'))$id('bbHeightSide').value=bb.height;
+      changed(true);
+    });
+    setNumber('bbWidthSide',v=>bb.width=safeNum(v,bb.width,1.2,12));
+    setNumber('bbHeightSide',v=>bb.height=safeNum(v,bb.height,.8,8));
+    setNumber('bbDepthSide',v=>bb.depth=safeNum(v,bb.depth,.08,1.5));
+    setNumber('bbPosXSide',v=>bb.position[0]=safeNum(v,bb.position[0],-30,30));
+    setNumber('bbPosYSide',v=>bb.position[1]=safeNum(v,bb.position[1],-30,30));
+    setNumber('bbPosZSide',v=>bb.position[2]=safeNum(v,bb.position[2],-30,30));
+    $id('bbYawSide')?.addEventListener('input',e=>{bb.rotationY=safeNum(Number(e.target.value)*Math.PI/180,bb.rotationY,-Math.PI,Math.PI);lumenApplyBillboardDesignTransform();changed(false)});
+    $id('bbFrameColorSide')?.addEventListener('input',e=>{bb.frameColor=e.target.value;changed(false)});
+    // Pixel pitch belongs to the physical display settings in the left column.
+    if(!$id('bbPixelPitchSide')){
+      const material=side.querySelector('#bbBrightnessSide')?.closest('.field');
+      if(material)material.insertAdjacentHTML('afterend',`<div class="field"><label>Pixelabstand · Darstellung</label><input id="bbPixelPitchSide" type="range" min="0" max=".2" step=".005" value="${bb.pixelPitch}"></div>`);
+    }
+    $id('bbPixelPitchSide')?.addEventListener('input',e=>{bb.pixelPitch=+e.target.value;changed(false)});
+    // Screen material updates the 3D material as well as the artwork surface.
+    $id('bbScreenMode')?.addEventListener('change',()=>scheduleModelRebuild());
+    return result;
+  };
+
+  renderBillboardInspector=function(i){
+    const l=selectedBillboardLayer();
+    if(!l){
+      i.innerHTML=`<div class="heading">Display-Inhalte</div><div class="description">Die Werbetafel selbst stellst du links ein.</div><div class="empty-help">Wähle links eine Textebene, Form oder Grafik aus oder klicke das Element in der Timeline an. Die Eigenschaften erscheinen hier rechts.</div>`;
+      return;
+    }
+    const isText=l.type==='text',isShape=l.type==='shape';
+    i.innerHTML=`<div class="heading">${esc(l.name||'Displayelement')}</div>
+      <div class="description">${isText?'Textinhalt und Typografie':isShape?'Formeigenschaften':'Grafikeigenschaften'} · Position auf der Werbetafel</div>
+      <div class="field"><label>Ebenenname</label><input id="bbLayerName" value="${esc(l.name||'Ebene')}"></div>
+      ${isText?`<div class="field"><label>Textinhalt</label><textarea id="bbLayerText" rows="3">${esc(l.text||'')}</textarea></div>
+        <div class="field"><label>Schriftart</label><select id="bbLayerFont" class="font-picker">${fontOptionsHtml(l.font||'Georgia, serif')}</select></div>
+        <div class="two"><div class="field"><label>Schriftgröße</label><input id="bbLayerSize" type="number" min="8" max="220" value="${l.fontSize||62}"></div><div class="field"><label>Schriftstärke</label><select id="bbLayerWeight">${[300,400,500,600,700,800,900].map(v=>`<option value="${v}" ${Number(l.weight||600)===v?'selected':''}>${v}</option>`).join('')}</select></div></div>
+        <div class="field"><label>Textausrichtung</label><select id="bbLayerAlign">${[['left','Links'],['center','Zentriert'],['right','Rechts']].map(([v,n])=>`<option value="${v}" ${l.align===v?'selected':''}>${n}</option>`).join('')}</select></div>`:
+        isShape?`<div class="field"><label>Form</label><select id="bbLayerShape"><option value="rect" ${l.shape!=='circle'?'selected':''}>Rechteck</option><option value="circle" ${l.shape==='circle'?'selected':''}>Kreis</option></select></div>`:
+        `<div class="render-note">Die importierte Grafik wird proportional auf der Tafel dargestellt.</div>`}
+      <div class="two"><div class="field"><label>Farbe</label><input id="bbLayerColor" type="color" value="${l.color||'#f2d89d'}"></div><div class="field"><label>Deckkraft</label><input id="bbLayerOpacity" type="range" min="0" max="1" step=".01" value="${l.opacity??1}"></div></div>
+      <div class="section-title">Position & Größe</div>
+      ${rangeField('Position X','bbLayerX',l.x??.5,0,1,'.01')}
+      ${rangeField('Position Y','bbLayerY',l.y??.5,0,1,'.01')}
+      ${rangeField('Skalierung','bbLayerScale',l.scale??1,.1,3,'.01')}
+      <div class="field"><label>Drehung <output id="bbLayerRotationOut">${Number(l.rotation)||0}°</output></label><input id="bbLayerRotation" type="range" min="-180" max="180" step="1" value="${Number(l.rotation)||0}"></div>
+      <div class="section-title">Animation & Zeit</div>
+      <div class="field"><label>Animation</label><select id="bbLayerAnimation">${[['static','Statisch'],['fade','Einblenden'],['slide','Slide'],['zoom','Zoom'],['typewriter','Schreibmaschine'],['pulse','Pulsieren']].map(([v,n])=>`<option value="${v}" ${l.animation===v?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="two"><div class="field"><label>Start · s</label><input id="bbLayerStart" type="number" min="0" max="240" step=".1" value="${l.start}"></div><div class="field"><label>Dauer · s</label><input id="bbLayerDuration" type="number" min=".2" max="240" step=".1" value="${l.duration}"></div></div>
+      <div class="chip-row"><button class="chip" id="bbDuplicate">Ebene duplizieren</button><button class="chip" id="bbDelete">Ebene entfernen</button></div>`;
+    bindBillboardControls(i);
+  };
+  bindBillboardControls=function(){
+    const l=selectedBillboardLayer();
+    if(!l)return;
+    bindFontSelectPreview($('#bbLayerFont'));
+    const refresh=()=>changed(false);
+    const text=$('#bbLayerText');if(text)text.addEventListener('input',e=>{l.text=e.target.value;refresh()});
+    const name=$('#bbLayerName');if(name)name.addEventListener('input',e=>{l.name=e.target.value;refresh()});
+    const font=$('#bbLayerFont');if(font)font.addEventListener('change',e=>{l.font=e.target.value;refresh()});
+    const size=$('#bbLayerSize');if(size)size.addEventListener('input',e=>{l.fontSize=safeNum(e.target.value,l.fontSize||62,8,220);refresh()});
+    const weight=$('#bbLayerWeight');if(weight)weight.addEventListener('change',e=>{l.weight=Number(e.target.value);refresh()});
+    const color=$('#bbLayerColor');if(color)color.addEventListener('input',e=>{l.color=e.target.value;refresh()});
+    const align=$('#bbLayerAlign');if(align)align.addEventListener('change',e=>{l.align=e.target.value;refresh()});
+    const shape=$('#bbLayerShape');if(shape)shape.addEventListener('change',e=>{l.shape=e.target.value;refresh()});
+    const animation=$('#bbLayerAnimation');if(animation)animation.addEventListener('change',e=>{l.animation=e.target.value;refresh()});
+    const start=$('#bbLayerStart');if(start)start.addEventListener('change',e=>{l.start=safeNum(e.target.value,l.start||0,0,240);refresh()});
+    const duration=$('#bbLayerDuration');if(duration)duration.addEventListener('change',e=>{l.duration=safeNum(e.target.value,l.duration||5,.2,240);refresh()});
+    const bindings=[['bbLayerX','x',0,1],['bbLayerY','y',0,1],['bbLayerOpacity','opacity',0,1],['bbLayerScale','scale',.1,3],['bbLayerRotation','rotation',-180,180]];
+    for(const [id,key,min,max] of bindings){const el=$('#'+id);if(!el)continue;el.addEventListener('input',e=>{l[key]=safeNum(e.target.value,l[key]??(key==='scale'?1:0),min,max);if(key==='rotation'&&$('#bbLayerRotationOut'))$('#bbLayerRotationOut').textContent=l.rotation+'°';refresh()})}
+    $('#bbDuplicate')?.addEventListener('click',duplicateBillboardLayer);
+    $('#bbDelete')?.addEventListener('click',()=>deleteBillboardLayer());
+  };
+
+  // Apply the stored billboard world offset to the isolated billboard design viewport after rebuilds.
+  const lumenOriginalBuildModel=buildModel;
+  buildModel=function(...args){
+    const result=lumenOriginalBuildModel.apply(this,args);
+    if(state.mode==='billboard')lumenApplyBillboardDesignTransform();
+    return result;
+  };
+
+  // --- Timeline snapping for audio and billboard clips only. Firework clips are deliberately untouched. ---
+  function lumenTimelineSnapThreshold(){return Math.max(.06,Math.min(.22,7/Math.max(4,timelineZoom||16)))}
+  function lumenSnapNonFireworkTrim(kind,item,edge,proposed,origin){
+    if(kind==='effect'||kind==='camera'||!['audio','text'].includes(kind))return proposed;
+    const currentTrack=getTrackFor(item,kind);
+    const peers=timelineItems().filter(entry=>entry.kind===kind&&String(entry.item.id)!==String(item.id)&&getTrackFor(entry.item,kind));
+    const sameTrack=peers.filter(entry=>getTrackFor(entry.item,kind)?.id===currentTrack?.id);
+    const threshold=lumenTimelineSnapThreshold();
+    const candidates=[];
+    for(const entry of peers){
+      const other=entry.item,otherStart=Number(other.start)||0,otherEnd=otherStart+Math.max(.1,Number(other.duration)||.1);
+      const same=getTrackFor(other,kind)?.id===currentTrack?.id;
+      if(same){
+        if(edge==='left'&&otherEnd<=origin.start+.001)candidates.push(otherEnd);
+        if(edge==='right'&&otherStart>=origin.start+origin.duration-.001)candidates.push(otherStart);
+      }else{
+        candidates.push(otherStart,otherEnd);
+      }
+    }
+    const nearest=candidates.map(value=>({value,distance:Math.abs(value-proposed)})).sort((a,b)=>a.distance-b.distance)[0];
+    let value=nearest&&nearest.distance<=threshold?nearest.value:proposed;
+    if(kind==='audio'&&edge==='left')value=Math.max(value,origin.start-(origin.sourceOffset||0));
+    if(edge==='left'){
+      const fixedEnd=origin.start+origin.duration;
+      const previousEnd=sameTrack.map(({item:other})=>(Number(other.start)||0)+(Number(other.duration)||.1)).filter(end=>end<=origin.start+.001).reduce((max,end)=>Math.max(max,end),0);
+      value=Math.max(previousEnd,Math.max(0,Math.min(fixedEnd-.1,value)));
+    }else{
+      const fixedStart=origin.start;
+      const nextStart=sameTrack.map(({item:other})=>Number(other.start)||0).filter(start=>start>=origin.start+origin.duration-.001).reduce((min,start)=>Math.min(min,start),Infinity);
+      const sourceMax=kind==='audio'?origin.start+Math.max(.1,origin.mediaDuration-(origin.sourceOffset||0)):240;
+      value=Math.max(fixedStart+.1,Math.min(sourceMax,nextStart,value));
+    }
+    return Math.max(0,value);
+  }
+  const timelineArea=$('#trackArea');
+  timelineArea?.addEventListener('pointerdown',event=>{
+    const handle=event.target.closest('.clip-trim');
+    if(!handle)return;
+    const clipEl=handle.closest('.clip');
+    if(!clipEl)return;
+    const kind=clipEl.dataset.kind;
+    // Firework clip trimming remains exactly as it was before this refinement.
+    if(kind==='effect'||kind==='camera')return;
+    if(!['audio','text'].includes(kind))return;
+    const item=trackForKey(kind+'|'+clipEl.dataset.id);
+    if(!item)return;
+    const track=getTrackFor(item,kind);
+    if(track?.locked){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();toast('Diese Spur ist gesperrt.');return}
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    updateTimelineSelection(kind,item,false);
+    const edge=handle.dataset.edge;
+    const origin={start:Number(item.start)||0,duration:Math.max(.1,Number(item.duration)||.1),sourceOffset:Number(item.sourceOffset)||0,mediaDuration:Number(item.mediaDuration)||((Number(item.sourceOffset)||0)+(Number(item.duration)||.1))};
+    const pointerId=event.pointerId,startX=event.clientX;
+    let moved=false;
+    const move=moveEvent=>{
+      if(moveEvent.pointerId!==pointerId)return;
+      if(Math.abs(moveEvent.clientX-startX)<1)return;
+      moved=true;
+      const delta=(moveEvent.clientX-startX)/(timelineZoom||16);
+      const raw=snapTime(edge==='left'?origin.start+delta:origin.start+origin.duration+delta);
+      const snapped=lumenSnapNonFireworkTrim(kind,item,edge,raw,origin);
+      if(edge==='left'){
+        const end=origin.start+origin.duration;
+        const nextStart=Math.min(end-.1,Math.max(0,snapped));
+        item.start=nextStart;
+        item.duration=end-nextStart;
+        if(kind==='audio')item.sourceOffset=Math.max(0,origin.sourceOffset+(nextStart-origin.start));
+      }else{
+        item.start=origin.start;
+        item.duration=Math.max(.1,snapped-origin.start);
+      }
+      clipEl.style.left=(item.start*timelineZoom)+'px';
+      clipEl.style.width=Math.max(24,item.duration*timelineZoom)+'px';
+    };
+    const finish=finishEvent=>{
+      if(finishEvent.pointerId!==pointerId)return;
+      window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',finish);window.removeEventListener('pointercancel',finish);
+      if(moved){clipEl.dataset.dragMoved='1';changed(false)}
+    };
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);
+  },true);
+
+  // --- Billboard timeline items support the same keyboard clipboard workflow as effects. ---
+  function lumenCopySelectedTimelineContent(cut=false){
+    const selectedKeys=Array.isArray(state.timelineSelection)?state.timelineSelection:[];
+    const fallback=state.selectedAudio?itemKey('audio',state.audioClips.find(x=>String(x.id)===String(state.selectedAudio))||{id:''}):state.selected?itemKey('effect',selectedClip()||{id:''}):state.mode==='billboard'&&state.billboard.selectedLayerId?itemKey('text',{id:state.billboard.selectedLayerId}):null;
+    const keys=(selectedKeys.length?selectedKeys:(fallback?[fallback]:[])).filter(key=>['effect','audio','text'].includes(String(key).split('|')[0]));
+    timelineClipboard=keys.map(key=>{const [kind]=key.split('|'),item=trackForKey(key);return item?{kind,item:structuredClone(item)}:null}).filter(Boolean);
+    if(!timelineClipboard.length){toast('Wähle zuerst einen Effekt-, Audio- oder Werbetafelclip in der Timeline aus.');return false}
+    if(cut){deleteTimelineKeys(keys);changed(false);toast(timelineClipboard.length+' Timeline-Element(e) ausgeschnitten')}
+    else toast(timelineClipboard.length+' Timeline-Element(e) kopiert');
+    return true;
+  }
+  copyTimelineSelection=lumenCopySelectedTimelineContent;
+  function lumenPasteTimelineContent(){
+    if(!timelineClipboard.length){toast('Die Zwischenablage ist leer.');return false}
+    const base=Math.min(...timelineClipboard.map(entry=>Number(entry.item.start)||0));
+    const target=snapTime(state.playhead),inserted=[];
+    for(const entry of timelineClipboard){
+      const kind=entry.kind;
+      let dest=state.tracks.find(t=>t.kind===kind&&t.id===entry.item.trackId&&!t.locked);
+      if(!dest&&state.selectedTrackId)dest=state.tracks.find(t=>t.kind===kind&&t.id===state.selectedTrackId&&!t.locked);
+      if(!dest)dest=state.tracks.find(t=>t.kind===kind&&!t.locked);
+      if(!dest){
+        const names={effect:'Feuerwerk',audio:'Audio',text:'Werbetafel'};
+        if(!names[kind])continue;
+        dest=normalizeTrack({id:makeProjectId(),kind,name:names[kind]+' '+(state.tracks.filter(t=>t.kind===kind).length+1),height:46,volume:1,visible:true},state.tracks.length);
+        state.tracks.push(dest);
+      }
+      const newStart=Math.max(0,target+(Number(entry.item.start)||0)-base);
+      const clone=duplicateTimelineItem(kind,entry.item,newStart);
+      clone.trackId=dest.id;
+      if(kind==='effect')setTrackLegacy(clone,'effect',dest);
+      if(kind==='audio')setTrackLegacy(clone,'audio',dest);
+      inserted.push({kind,item:clone});
+    }
+    if(!inserted.length){toast('Für diese Elemente ist keine passende Spur verfügbar.');return false}
+    state.timelineSelection=inserted.map(x=>itemKey(x.kind,x.item));
+    const first=inserted[0];
+    state.selected=null;state.selectedAudio=null;state.selectedCameraKeyframe=null;
+    if(first.kind==='text'){state.mode='billboard';state.billboard.selectedLayerId=first.item.id}
+    else if(first.kind==='effect'){state.mode='effects';state.selected=first.item.id}
+    else{state.mode='show';state.selectedAudio=first.item.id}
+    state.selectedTrackId=first.item.trackId||null;
+    changed(false);
+    toast(inserted.length+' Element(e) am Abspielkopf eingefügt');
+    return true;
+  }
+  pasteTimelineSelection=lumenPasteTimelineContent;
+  lumenCopySelectedEffects=function(cut=false){const ok=lumenCopySelectedTimelineContent(cut);if(ok)lumenEffectClipboard=timelineClipboard.map(entry=>({kind:entry.kind,item:structuredClone(entry.item)}));return ok};
+  lumenPasteEffectsAtPlayhead=function(){return lumenPasteTimelineContent()};
+
+})();
 
 })();
 
