@@ -1526,7 +1526,7 @@ function lumenSnapTimelineMove(kind,item,proposedStart,selectedKeys,destinationT
 
 })();
 
-})();
+
 
 
 
@@ -1834,6 +1834,167 @@ function lumenSnapTimelineMove(kind,item,proposedStart,selectedKeys,destinationT
   requestAnimationFrame(drawEffectOverlapStacks);
 })();
 
+
+// Lumen Studio: deterministic per-effect distributions and motion profiles.
+// This code deliberately reuses the app's single Points renderer for preview,
+// playback, scrubbing and export.
+const effectProfiles={
+  'Peony':{shape:'peony',motion:'burst',density:1.04,trails:5,life:1.45,drag:.10,fall:.32,size:.88},
+  'Chrysanthemum':{shape:'chrysanthemum',motion:'burst',density:1.55,trails:8,life:2.05,drag:.045,fall:.27,size:.55},
+  'Willow':{shape:'willow',motion:'willow',density:1.05,trails:9,life:2.55,drag:.075,fall:.84,size:.68,spread:.88},
+  'Brocade':{shape:'brocade',motion:'willow',density:1.2,trails:9,life:2.15,drag:.065,fall:.58,size:.74,spread:1.04},
+  'Palm':{shape:'palm',motion:'fan',density:.65,trails:7,life:1.8,drag:.085,fall:.34,size:1.2,arms:9},
+  'Ring':{shape:'ring',motion:'burst',density:.75,trails:4,life:1.48,drag:.10,fall:.18,size:.86},
+  'Crossette':{shape:'crossette',motion:'branch',density:.85,trails:4,life:1.72,drag:.12,fall:.27,delay:.72,branches:4,size:.76},
+  'Falling Leaves':{shape:'leaves',motion:'float',density:.42,trails:3,life:2.5,drag:.32,fall:.53,size:1.18},
+  'Crackling':{shape:'crackle',motion:'crackle',density:1.05,trails:3,life:1.85,drag:.16,fall:.31,delay:.48,size:.52},
+  'Glitter':{shape:'glitter',motion:'glitter',density:1.35,trails:2,life:2.2,drag:.32,fall:.21,size:.39},
+  'Strobe':{shape:'strobe',motion:'strobe',density:.78,trails:4,life:2.1,drag:.08,fall:.24,pulse:1,size:.92},
+  'Comet':{shape:'comet',motion:'comet',density:.1,trails:12,life:2.25,drag:.035,fall:.05,size:1.8},
+  'Farbwechsel':{shape:'colorwave',motion:'colorwave',density:.92,trails:5,life:1.8,drag:.1,fall:.28,colorMode:'time',size:.82},
+  'Multicolor':{shape:'clusters',motion:'burst',density:1,trails:5,life:1.6,drag:.12,fall:.3,colorMode:'groups',size:.88},
+  'Aurora':{shape:'aurora',motion:'aurora',density:.82,trails:5,life:2.45,drag:.12,fall:.08,arms:7,size:.92},
+  'Goldregen':{shape:'rain',motion:'rain',density:1.08,trails:5,life:2.35,drag:.22,fall:.82,size:.54},
+  'Opal':{shape:'opal',motion:'aurora',density:.9,trails:5,life:1.9,drag:.1,fall:.2,colorMode:'groups',size:.86},
+  'Koralle':{shape:'coral',motion:'branch',density:1.02,trails:4,life:2.05,drag:.09,fall:.22,branches:6,size:.61},
+  'Sternbild':{shape:'constellation',motion:'float',density:.5,trails:2,life:2.15,drag:.18,fall:.15,size:.75},
+  'Frost':{shape:'frost',motion:'burst',density:.95,trails:5,life:1.75,drag:.09,fall:.18,branches:6,size:.57},
+  'Prisma':{shape:'prism',motion:'burst',density:.88,trails:4,life:1.8,drag:.1,fall:.24,colorMode:'sectors',size:.92},
+  'Glut':{shape:'ember',motion:'rain',density:.82,trails:3,life:2.1,drag:.28,fall:.68,size:.7},
+  'Dahlia':{shape:'dahlia',motion:'burst',density:.62,trails:5,life:1.62,drag:.09,fall:.25,size:1.55},
+  'Pistil':{shape:'pistil',motion:'burst',density:1.06,trails:5,life:1.68,drag:.09,fall:.25,layers:2,size:1.02},
+  'Multicolor Peony':{shape:'layered',motion:'burst',density:1.06,trails:5,life:1.68,drag:.085,fall:.24,layers:3,colorMode:'layers',size:.9},
+  'Double Peony':{shape:'double',motion:'burst',density:.95,trails:5,life:1.75,drag:.08,fall:.25,layers:2,size:.92},
+  'Kamuro':{shape:'kamuro',motion:'willow',density:1.42,trails:10,life:2.85,drag:.07,fall:.94,size:.62},
+  'Brocade Crown':{shape:'crown',motion:'willow',density:1.08,trails:10,life:2.45,drag:.055,fall:.68,arms:16,size:.76},
+  'Coconut':{shape:'coconut',motion:'fan',density:.66,trails:7,life:2.15,drag:.065,fall:.3,arms:8,branches:5,size:1.28},
+  'Horsetail':{shape:'horsetail',motion:'willow',density:.68,trails:8,life:2.7,drag:.11,fall:1.08,arms:7,size:.78},
+  'Waterfall':{shape:'waterfall',motion:'waterfall',density:1.08,trails:7,life:2.8,drag:.17,fall:.76,arms:13,size:.48},
+  'Golden Rain':{shape:'rain',motion:'rain',density:1.28,trails:4,life:2.5,drag:.25,fall:.88,size:.51},
+  'Silver Rain':{shape:'silverrain',motion:'rain',density:1.48,trails:3,life:2.2,drag:.31,fall:.73,size:.34},
+  'Doppelring':{shape:'doubleRing',motion:'burst',density:.82,trails:4,life:1.5,drag:.1,fall:.17,layers:2,size:.82},
+  'Herz':{shape:'heart',motion:'burst',density:.84,trails:3,life:1.6,drag:.1,fall:.22,size:.86},
+  'Saturn':{shape:'saturn',motion:'spinner',density:.88,trails:4,life:1.7,drag:.1,fall:.2,size:.84},
+  'Spirale':{shape:'spiral',motion:'spinner',density:.82,trails:3,life:1.8,drag:.075,fall:.18,size:.84},
+  'V-Form':{shape:'v',motion:'fan',density:.72,trails:4,life:1.58,drag:.09,fall:.21,arms:2,size:.9},
+  'Mehrfachring':{shape:'tripleRing',motion:'burst',density:.96,trails:3,life:1.52,drag:.1,fall:.18,layers:3,size:.73},
+  'Kreuz':{shape:'cross',motion:'burst',density:.76,trails:4,life:1.5,drag:.1,fall:.18,arms:4,size:.9},
+  'Sternform':{shape:'star',motion:'burst',density:.9,trails:4,life:1.52,drag:.1,fall:.19,arms:5,size:.86},
+  'Fächer':{shape:'fan',motion:'fan',density:1.03,trails:5,life:1.62,drag:.09,fall:.22,arms:11,size:.73},
+  'Ellipse':{shape:'ellipse',motion:'burst',density:.82,trails:4,life:1.58,drag:.1,fall:.2,size:.9},
+  'Mehrfach-Crossette':{shape:'multiCrossette',motion:'branch',density:1,trails:3,life:2.05,drag:.13,fall:.24,delay:.56,branches:5,size:.72},
+  'Dragon Eggs':{shape:'dragon',motion:'crackle',density:.7,trails:3,life:1.9,drag:.17,fall:.3,delay:.42,size:1.15},
+  'Flying Fish':{shape:'fish',motion:'float',density:.54,trails:3,life:1.75,drag:.2,fall:.32,arms:8,size:.85},
+  'Pearls':{shape:'pearls',motion:'float',density:.12,trails:4,life:2.05,drag:.14,fall:.28,size:1.5},
+  'Spinner':{shape:'spinner',motion:'spinner',density:.48,trails:4,life:2.05,drag:.075,fall:.16,arms:5,size:.76},
+  'Whistle':{shape:'whistle',motion:'comet',density:.08,trails:10,life:1.65,drag:.055,fall:.03,size:1.22}
+};
+const effectMotionCodes={burst:0,willow:1,rain:2,fan:3,branch:4,float:5,waterfall:6,comet:7,spinner:8,aurora:9,crackle:10,glitter:11,strobe:12,colorwave:13};
+const effectAliases={'Heart':'Herz','Multi Crossette':'Mehrfach-Crossette','Mehrfach Crossette':'Mehrfach-Crossette'};
+function resolveEffectName(name){const key=String(name||'');const canonical=effectAliases[key]||key;return effectProfiles[canonical]?canonical:'Peony'}
+function effectProfile(type){return effectProfiles[resolveEffectName(type)]}
+function shaderKind(type){return effectMotionCodes[effectProfile(type).motion]??0}
+function effectTrailCount(type){return effectProfile(type).trails}
+function effectBaseCount(clip,budgetScale=1){const p=effectProfile(clip.type),quality=qualityCounts[qualityNow]||qualityCounts.HIGH;const floors={comet:1,whistle:5,pearls:9,fish:28};const floor=floors[p.shape]??36;return Math.max(floor,Math.min(1900,Math.round(quality*(Number(clip.density)||1)*p.density*budgetScale)))}
+function makeEffectMaterial(clip){const c=clip;return new THREE.ShaderMaterial({vertexShader:effectShaders.vertex,fragmentShader:effectShaders.fragment,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,uniforms:{uTime:{value:0},uSize:{value:c.size},uSpread:{value:c.spread},uGravity:{value:c.gravity},uSpeed:{value:c.speed},uTrail:{value:c.trail},uTrailBrightness:{value:c.trailBrightness},uGlow:{value:c.glow},uBloom:{value:c.bloom},uOpacity:{value:c.opacity},uAfterglow:{value:c.afterglow},uFade:{value:c.fade},uIrregularity:{value:c.irregularity},uMotionVariation:{value:c.motionVariation},uColorVariation:{value:c.colorVariation},uSymmetry:{value:c.symmetry},uGravityDirection:{value:new THREE.Vector3(0,-1,0)},uPixelRatio:{value:Math.min(devicePixelRatio||1,2)},uKind:{value:shaderKind(c.type)},uMulti:{value:c.multicolor||['Multicolor','Multicolor Peony','Farbwechsel','Opal','Prisma'].includes(resolveEffectName(c.type))?1:0},uColorA:{value:new THREE.Color(c.color)},uColorB:{value:new THREE.Color(c.secondary)},uColorC:{value:new THREE.Color(c.accent)}}})}
+function buildEffectGeometry(clip,budgetScale=1){
+  const type=resolveEffectName(clip.type),p=effectProfile(type),base=effectBaseCount({...clip,type},budgetScale),trails=p.trails,count=base*trails;
+  const dir=new Float32Array(count*3),origin=new Float32Array(count*3),speed=new Float32Array(count),life=new Float32Array(count),seedA=new Float32Array(count),size=new Float32Array(count),delay=new Float32Array(count),color=new Float32Array(count),trail=new Float32Array(count),branch=new Float32Array(count),physics=new Float32Array(count*2),motion=new Float32Array(count*2),style=new Float32Array(count);
+  let rnd=(Number(clip.seed)>>>0)||1;const rand=()=>{rnd=(Math.imul(rnd,1664525)+1013904223)>>>0;return rnd/4294967296};
+  const unit=()=>{const a=rand()*Math.PI*2,y=rand()*2-1,r=Math.sqrt(Math.max(0,1-y*y));return [Math.cos(a)*r,y,Math.sin(a)*r]};
+  const norm=v=>{const n=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/n,v[1]/n,v[2]/n]};
+  const choose=(arr)=>arr[Math.floor(rand()*arr.length)];
+  const sample=(i)=>{
+    let d=unit(),o=[0,0,0],v=1,lifeMul=1,delayV=rand()*.035,colorV=rand(),sizeMul=p.size,br=0,dr=p.drag,fl=p.fall,pl=p.pulse||0,sp=(rand()-.5)*.24,st=rand();
+    const a=2*Math.PI*(i+rand()*.28)/Math.max(1,base),r=rand(),layer=Math.floor(rand()*(p.layers||1));
+    switch(p.shape){
+      case 'peony': d=unit(); break;
+      case 'chrysanthemum': d=unit();v=.86+rand()*.28;lifeMul=1.18;st=.18+rand()*.18;break;
+      case 'dahlia': d=unit();v=.76+rand()*.27;sizeMul*=1.32;lifeMul=.94;st=.8+rand()*.2;break;
+      case 'pistil': d=unit();v=layer===0?.34+rand()*.12:1.05+rand()*.13;colorV=layer===0?.82:rand()*.18;sizeMul*=layer===0?1.12:.9;break;
+      case 'layered': d=unit();v=[.68,.88,1.08][layer];colorV=layer/2;break;
+      case 'double': d=unit();v=layer===0?.72:1.13;colorV=layer;break;
+      case 'ring': {const z=(rand()-.5)*.08,tilt=(rand()-.5)*.18;d=norm([Math.cos(a),Math.sin(a)*Math.cos(tilt),z+Math.sin(a)*Math.sin(tilt)]);break}
+      case 'doubleRing': {const radius=layer===0?.68:1;d=norm([Math.cos(a)*radius,Math.sin(a)*radius,(rand()-.5)*.04]);v=radius;colorV=layer;break}
+      case 'tripleRing': {const radius=[.48,.76,1][layer];d=norm([Math.cos(a)*radius,Math.sin(a)*radius,(rand()-.5)*.035]);v=radius;colorV=layer/2;break}
+      case 'saturn': {const ring=i%5!==0;if(ring)d=norm([Math.cos(a),Math.sin(a)*.96,(rand()-.5)*.035]);else{d=unit();v=.35+rand()*.12;sizeMul*=1.18}break}
+      case 'heart': {const t=a,x=16*Math.pow(Math.sin(t),3)/18,y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/18;d=norm([x,y,(rand()-.5)*.055]);v=Math.hypot(x,y);break}
+      case 'spiral': {const t=rand()*Math.PI*5.2,rad=.18+.78*(t/(Math.PI*5.2));d=norm([Math.cos(t)*rad,Math.sin(t)*rad,(rand()-.5)*.045]);v=.16+rad*.96;break}
+      case 'star': {const seg=i%10,t=(seg/10)*Math.PI*2-Math.PI/2,rad=seg%2===0?1:.43;d=norm([Math.cos(t)*rad,Math.sin(t)*rad,(rand()-.5)*.05]);v=rad;break}
+      case 'cross': {const arm=i%4,side=(Math.floor(i/4)%2)*2-1;d=arm===0?[side,0,(rand()-.5)*.06]:arm===1?[-side,0,(rand()-.5)*.06]:arm===2?[0,side,(rand()-.5)*.06]:[0,-side,(rand()-.5)*.06];break}
+      case 'v': {const side=i%2?1:-1,t=.23+rand()*.83;d=norm([side*Math.sin(t),Math.cos(t),(rand()-.5)*.09]);break}
+      case 'ellipse': {d=norm([Math.cos(a),Math.sin(a)*.38,Math.sin(a)*.26+(rand()-.5)*.03]);break}
+      case 'fan': {const arms=p.arms||9,arm=i%arms,t=((i%arms)/(arms-1||1)-.5)*1.95+(rand()-.5)*.12;d=norm([Math.sin(t),Math.cos(t)*(.68+rand()*.32),(rand()-.5)*.22]);v=.83+rand()*.22;break}
+      case 'palm': {const arm=i%(p.arms||9),t=(arm/(p.arms||9)-.5)*1.35+(rand()-.5)*.08;d=norm([Math.sin(t),.72+rand()*.26,Math.cos(t)*(.18+(rand()-.5)*.18)]);v=.9+rand()*.22;break}
+      case 'coconut': {const arm=i%(p.arms||8),t=(arm/(p.arms||8)-.5)*1.44+(rand()-.5)*.1;d=norm([Math.sin(t),.63+rand()*.34,Math.cos(t)*.24]);if(rand()<.38){d=norm([d[0]+(rand()-.5)*.62,d[1]-.12,d[2]+(rand()-.5)*.62])}v=.85+rand()*.22;break}
+      case 'brocade':case 'crown':case 'kamuro':case 'willow':case 'horsetail': {const elev=p.shape==='horsetail'?.22+rand()*.38:p.shape==='crown'?.48+rand()*.46:.32+rand()*.62;d=norm([Math.cos(a),elev,Math.sin(a)]);v=.78+rand()*.25;fl*=p.shape==='kamuro'?1.16:1;break}
+      case 'waterfall': {const lane=i%(p.arms||13),lanes=p.arms||13;o=[(lane/(lanes-1)-.5)*2.5,.58+rand()*.9,(rand()-.5)*.5];d=norm([(rand()-.5)*.16,-.86-rand()*.13,(rand()-.5)*.12]);v=.48+rand()*.16;fl*=.6;break}
+      case 'rain':case 'silverrain': {o=[(rand()-.5)*1.05,.15+rand()*.9,(rand()-.5)*.75];d=norm([(rand()-.5)*.5,-.75-rand()*.25,(rand()-.5)*.4]);v=.36+rand()*.28;sizeMul*=p.shape==='silverrain'?.72:.82;fl*=.7;break}
+      case 'leaves': {o=[(rand()-.5)*1.3,(rand()-.15)*.85,(rand()-.5)*1.1];d=norm([(rand()-.5)*.75,-.16-rand()*.32,(rand()-.5)*.65]);v=.24+rand()*.28;sp=(rand()-.5)*1.1;break}
+      case 'crossette':case 'multiCrossette': {const child=i%5!==0;if(child){const parent=unit(),axis=rand()*Math.PI*2;d=norm([parent[0]+Math.cos(axis)*.48,parent[1]+(rand()-.5)*.45,parent[2]+Math.sin(axis)*.48]);o=parent.map(n=>n*(p.shape==='multiCrossette'?.45:.55));delayV=p.delay+(p.shape==='multiCrossette'?(i%3)*.17:rand()*.12);br=1;v=.58+rand()*.32;sizeMul*=.72}else{d=unit();v=1.05;colorV=.3}break}
+      case 'crackle':case 'dragon': {const micro=i%3!==0;if(micro){const parent=unit();o=parent.map(n=>n*(p.shape==='dragon'?.48:.35));d=norm([parent[0]+(rand()-.5)*1.2,parent[1]+(rand()-.5)*1.1,parent[2]+(rand()-.5)*1.2]);delayV=p.delay+rand()*.75;br=1;v=.34+rand()*.5;sizeMul*=p.shape==='dragon'?.55:.5}else{d=unit();v=.9+rand()*.25;sizeMul*=p.shape==='dragon'?1.18:.82}break}
+      case 'glitter': d=unit();o=[(rand()-.5)*.58,(rand()-.5)*.58,(rand()-.5)*.58];v=.2+rand()*.48;delayV=rand()*.7;sizeMul*=.62;break;
+      case 'strobe': d=unit();v=.78+rand()*.3;pl=1;sizeMul*=1.06;delayV=rand()*.12;break;
+      case 'comet': {d=norm([(rand()-.5)*.08,.96,(rand()-.5)*.08]);v=.82+rand()*.1;sizeMul*=1.28;break}
+      case 'whistle': {d=norm([(rand()-.5)*.045,1,(rand()-.5)*.045]);v=.92+rand()*.1;sizeMul*=1.12;break}
+      case 'colorwave': d=unit();colorV=rand();break;
+      case 'clusters': {const group=i%6,ang=group*Math.PI/3;d=norm([Math.cos(ang)*(0.72+rand()*.2),Math.sin(ang)*(0.72+rand()*.2),(rand()-.5)*.65]);o=[Math.cos(ang)*.1,Math.sin(ang)*.1,(rand()-.5)*.12];colorV=group/5;break}
+      case 'aurora': {const arm=i%(p.arms||7),t=((arm/(p.arms||7-1))-.5)*1.7;d=norm([Math.sin(t),.78+rand()*.18,(rand()-.5)*.28]);o=[Math.sin(t)*.18,(rand()-.5)*.16,(rand()-.5)*.25];colorV=arm/(p.arms||7-1);v=.78+rand()*.22;break}
+      case 'opal': {const arc=i%3,t=(i/Math.max(1,base))*Math.PI*2;d=norm([Math.cos(t)*.72,Math.sin(t)*.48+(arc-1)*.25,Math.sin(t)*.42]);o=[0,(arc-1)*.12,0];colorV=arc/2;break}
+      case 'prism': {const sector=i%3,t=a;d=norm([Math.cos(t)*(.45+sector*.2),Math.sin(t),Math.sin(t)*.45]);colorV=sector/2;break}
+      case 'coral':case 'frost': {const arms=p.branches||6,arm=i%arms,t=arm/arms*Math.PI*2;d=norm([Math.cos(t)*(.62+rand()*.34),(rand()-.2)*.82,Math.sin(t)*(.62+rand()*.34)]);if(rand()<.48)d=norm([d[0]+(rand()-.5)*.68,d[1]+.35+rand()*.35,d[2]+(rand()-.5)*.68]);v=.66+rand()*.5;break}
+      case 'constellation': {const group=i%8,t=group*Math.PI/4;d=norm([Math.cos(t)*(.55+rand()*.38),Math.sin(t)*(.55+rand()*.38),(rand()-.5)*.45]);o=[(rand()-.5)*.4,(rand()-.5)*.4,(rand()-.5)*.35];v=.52+rand()*.32;break}
+      case 'ember': d=unit();v=.3+rand()*.52;sizeMul*=.7;delayV=rand()*.22;break;
+      case 'fish': {const group=i%8,t=group*Math.PI/4;o=[Math.cos(t)*.24,(rand()-.5)*.28,Math.sin(t)*.24];d=norm([Math.cos(t)+(rand()-.5)*.7,(rand()-.5)*.42,Math.sin(t)+(rand()-.5)*.7]);v=.72+rand()*.45;delayV=(group%3)*.13;break}
+      case 'pearls': {const group=i%7,t=group*Math.PI*2/7;o=[Math.cos(t)*.24,(rand()-.5)*.22,Math.sin(t)*.24];d=norm([Math.cos(t)*.7+(rand()-.5)*.25,(rand()-.5)*.5,Math.sin(t)*.7+(rand()-.5)*.25]);v=.42+rand()*.24;sizeMul*=1.25;delayV=(group%3)*.12;break}
+      case 'spinner': {const arm=i%(p.arms||5),t=arm*2*Math.PI/(p.arms||5)+r*.45;d=norm([Math.cos(t),Math.sin(t)*.62,Math.sin(t)]);sp=1.5+rand()*1.5;break}
+      default:d=unit();
+    }
+    if(p.colorMode==='layers'&&p.layers>1)colorV=layer/(p.layers-1);
+    if(p.colorMode==='sectors')colorV=(i%3)/2;
+    if(p.colorMode==='groups'&&type==='Multicolor')colorV=(i%6)/5;
+    const jitter=(rand()-.5)*(Number(clip.irregularity)||0)*.24;d=norm([d[0]+jitter,d[1]+jitter*.6,d[2]-jitter]);
+    return {d,o,v,lifeMul,delayV,colorV,sizeMul,br,dr,fl,pl,sp,st};
+  };
+  for(let i=0;i<base;i++){
+    const s=sample(i),seed=rand();
+    for(let k=0;k<trails;k++){
+      const q=i*trails+k,t=k/(trails-1||1);
+      dir.set(s.d,q*3);origin.set(s.o,q*3);speed[q]=s.v*(1+(rand()-.5)*(Number(clip.motionVariation)||0)*.75);life[q]=p.life*s.lifeMul+rand()*.12;seedA[q]=seed;size[q]=s.sizeMul*(t>.93?1.1:.7+rand()*.35);delay[q]=s.delayV+(1-t)*.045;color[q]=s.colorV;trail[q]=t;branch[q]=s.br;physics[q*2]=s.dr*(.85+rand()*.3);physics[q*2+1]=s.fl;motion[q*2]=s.pl;motion[q*2+1]=s.sp;style[q]=s.st;
+    }
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3));
+  for(const [name,array,sizeN] of [['aDir',dir,3],['aOrigin',origin,3],['aSpeed',speed,1],['aLife',life,1],['aSeed',seedA,1],['aSize',size,1],['aDelay',delay,1],['aColor',color,1],['aTrail',trail,1],['aBranch',branch,1],['aPhysics',physics,2],['aMotion',motion,2],['aStyle',style,1]])geo.setAttribute(name,new THREE.BufferAttribute(array,sizeN));
+  return {geo,count,starCount:base,trails,bytes:Object.values(geo.attributes).reduce((sum,a)=>sum+a.array.byteLength,0),signature:[type,clip.density,clip.seed,clip.irregularity,clip.motionVariation,qualityNow,budgetScale.toFixed(3)].join('|')};
+}
+effectShaders.vertex=`precision highp float; attribute vec3 aDir; attribute vec3 aOrigin; attribute float aSpeed; attribute float aLife; attribute float aSeed; attribute float aSize; attribute float aDelay; attribute float aColor; attribute float aTrail; attribute float aBranch; attribute float aDrag; attribute float aFall; attribute float aPulse; attribute float aSpin; attribute float aStyle; uniform float uTime; uniform float uSize; uniform float uSpread; uniform float uGravity; uniform float uSpeed; uniform float uTrail; uniform float uTrailBrightness; uniform float uGlow; uniform float uBloom; uniform float uOpacity; uniform float uAfterglow; uniform float uFade; uniform float uIrregularity; uniform float uMotionVariation; uniform float uColorVariation; uniform float uSymmetry; uniform vec3 uGravityDirection; uniform float uPixelRatio; uniform float uKind; uniform float uMulti; uniform vec3 uColorA; uniform vec3 uColorB; uniform vec3 uColorC; varying vec3 vColor; varying float vAlpha; varying float vTrail; varying float vSeed; varying float vStyle; varying vec2 vScreenDir; void main(){float age=uTime-.18-aDelay;float life=aLife*uAfterglow;if(age<0.0||age>life){gl_Position=vec4(2.0,2.0,2.0,1.0);gl_PointSize=0.0;vAlpha=0.0;return;}float t=max(0.0,age);vec3 d=normalize(aDir);float wobble=sin(t*(2.5+aSeed*2.0)+aSeed*17.0)*uMotionVariation*uIrregularity;d.x+=wobble*.18;d.z+=cos(t*2.1+aSeed*11.0)*uMotionVariation*uIrregularity*.18;float drag=max(.015,aDrag);float travel=(1.0-exp(-drag*t))/drag*aSpeed*uSpeed*uSpread;vec3 pos=aOrigin+d*travel;float grav=uGravity*aFall;float fallTravel=grav*(1.0-exp(-drag*t)*(1.0+drag*t))/(drag*drag);pos+=uGravityDirection*fallTravel*.72;float turn=aSpin*t;if(abs(aSpin)>.05){float cs=cos(turn),sn=sin(turn);vec2 xz=vec2(pos.x,pos.z);pos.x=xz.x*cs-xz.y*sn;pos.z=xz.x*sn+xz.y*cs;}if(uKind>4.5&&uKind<5.5){pos.x+=sin(t*2.1+aSeed*18.0)*.18*t;pos.z+=cos(t*1.7+aSeed*11.0)*.15*t;}if(uKind>5.5&&uKind<6.5){pos.x+=sin(t*1.3+aSeed*12.0)*.04;pos.z+=cos(t*1.1+aSeed*7.0)*.04;}if(uKind>8.5&&uKind<9.5){pos.x+=sin(t*1.7+aSeed*6.28)*.18*t;pos.z+=cos(t*1.25+aSeed*4.0)*.12*t;}if(uKind>9.5&&uKind<10.5){pos+=d*sin(t*4.0+aSeed*19.0)*.055*uMotionVariation;}float branchMix=step(.5,aBranch)*smoothstep(.15,.55,t);if(uKind>3.5&&uKind<4.5&&branchMix>.0){d=normalize(d+vec3(sign(sin(aSeed*41.0))*.3,.12,sign(cos(aSeed*27.0))*.3)*branchMix);pos=aOrigin+d*travel+uGravityDirection*fallTravel*.72;}float lifeFade=pow(max(0.0,1.0-t/life),uFade);float pulse=1.0;if(aPulse>.5)pulse=.13+.87*step(.22,.5+.5*sin(t*(13.0+aSeed*8.0)+aSeed*18.0));if(uKind>10.5&&uKind<11.5)pulse=.46+.54*fract(sin(aSeed*97.0+t*9.0)*43758.5);if(uKind>9.5&&uKind<10.5)pulse*=.7+.3*step(.56,fract(t*2.7+aSeed));float variation=mix(1.0,.62+.6*fract(aSeed*117.0),uColorVariation);float mixAB=clamp(aColor+sin(t*.72+aSeed*8.0)*uColorVariation*.13,0.0,1.0);vec3 col=mix(uColorA,uColorB,mixAB);if(uMulti>.5){float cm=step(.66,fract(aSeed*83.0));col=mix(col,uColorC,cm*.78);}if(uKind<.5&&uColorVariation>.0){col=mix(col,uColorB,clamp(aColor,0.0,1.0)*uColorVariation*.22);}float alpha=lifeFade*pulse*variation*uOpacity/(1.0+abs(pos.z)*.035);vec4 mv=modelViewMatrix*vec4(pos,1.0);vec4 clip=projectionMatrix*mv;gl_Position=clip;vec4 backClip=projectionMatrix*modelViewMatrix*vec4(pos-d*.08,1.0);vec2 sd=clip.xy/clip.w-backClip.xy/backClip.w;vScreenDir=length(sd)>.0001?normalize(sd):vec2(0.0,1.0);float head=mix(.72,1.45,smoothstep(.72,1.0,aTrail));gl_PointSize=clamp(4.0*uSize*aSize*head*(1.05+uGlow*.5)*uPixelRatio/max(1.0,-mv.z*.12),1.0,42.0);vColor=col;vAlpha=alpha*mix(uTrailBrightness,1.0,pow(aTrail,.72));vTrail=aTrail;vSeed=aSeed;vStyle=aStyle;}`;
+effectShaders.fragment=`precision highp float; uniform float uBloom; uniform float uGlow; uniform float uTrail; varying vec3 vColor; varying float vAlpha; varying float vTrail; varying float vSeed; varying float vStyle; varying vec2 vScreenDir; void main(){vec2 q=gl_PointCoord-vec2(.5);vec2 axis=normalize(vScreenDir+vec2(.0001));vec2 across=vec2(-axis.y,axis.x);float along=dot(q,axis),side=dot(q,across);float elong=mix(.55,1.65,smoothstep(.12,1.0,vTrail)*clamp(uTrail,.2,2.2));float narrow=mix(1.8,1.05,smoothstep(.5,1.0,vTrail));float r=length(vec2(along/elong,side*narrow))*2.0;float core=1.0-smoothstep(.035,.48,r);float mid=exp(-r*r*5.2);float halo=exp(-r*r*(2.5+uBloom*1.6));float speck=.78+.22*sin(vSeed*179.0);float micro=mix(1.0,.7+.3*step(.5,fract(vSeed*91.0)),smoothstep(.55,1.0,vStyle));float light=(core*(1.5+uGlow*.62)+mid*uGlow*.42+halo*uBloom*.5)*speck*micro;float alpha=vAlpha*(core*.98+mid*.28+halo*uBloom*.32);if(alpha<.008)discard;gl_FragColor=vec4(vColor*light,alpha);}`;
+effectShaders.vertex=effectShaders.vertex.replace('float drag=max(.015,aDrag);float travel=(1.0-exp(-drag*t))/drag*aSpeed*uSpeed*uSpread;vec3 pos=aOrigin+d*travel;','float drag=max(.015,aDrag);float pathAge=max(0.0,t-(1.0-aTrail)*min(t,.72*uTrail));float travel=(1.0-exp(-drag*pathAge))/drag*aSpeed*uSpeed*uSpread;vec3 pos=aOrigin+d*travel;');
+effectShaders.vertex=effectShaders.vertex.replace('float fallTravel=grav*(1.0-exp(-drag*t)*(1.0+drag*t))/(drag*drag);','float fallTravel=grav*(1.0-exp(-drag*pathAge)*(1.0+drag*pathAge))/(drag*drag);');
+effectShaders.vertex=effectShaders.vertex.replace('if(uKind<.5&&uColorVariation>.0){col=mix(col,uColorB,clamp(aColor,0.0,1.0)*uColorVariation*.22);}','if(uKind<.5&&uColorVariation>.0){col=mix(col,uColorB,clamp(aColor,0.0,1.0)*uColorVariation*.22);}if(uKind>12.5&&uKind<13.5){float cycle=.5+.5*sin(t*2.35+aSeed*6.283+aColor*2.1);col=mix(uColorA,uColorB,cycle);col=mix(col,uColorC,.18+.18*sin(t*3.1+aSeed*4.0));}');
+effectShaders.vertex=effectShaders.vertex.replace('attribute float aDrag; attribute float aFall; attribute float aPulse; attribute float aSpin;','attribute vec2 aPhysics; attribute vec2 aMotion;').replaceAll('aDrag','aPhysics.x').replaceAll('aFall','aPhysics.y').replaceAll('aPulse','aMotion.x').replaceAll('aSpin','aMotion.y');
+function updateEffectScene(now){
+  if(!effectRenderer||!effectScene||effectContextLost)return;const calcStart=performance.now();activeEffectIds.clear();const preview=!!previewType&&!state.playing;let candidates=0,estimated=0;
+  const visibleClips=preview?[]:state.clips.filter(c=>isTimelineTrackVisible(c,'effect')&&state.playhead>=c.start&&state.playhead<=c.start+c.duration).slice(0,20);
+  if(preview){if(!previewClipCache||previewClipCache.type!==previewType)previewClipCache=makeClip(previewType,'preview-'+previewType,{start:0,duration:3.6,seed:seedFor('preview-'+previewType),density:.92});candidates=1;estimated=effectBaseCount(previewClipCache)*effectTrailCount(previewClipCache.type);activeEffectIds.add(String(previewClipCache.id))}
+  else for(const c of visibleClips){candidates++;estimated+=effectBaseCount(c)*effectTrailCount(c.type);activeEffectIds.add(String(c.id))}
+  const budget=PARTICLE_BUDGET[qualityNow]||PARTICLE_BUDGET.HIGH,budgetScale=estimated>budget?budget/estimated:1;
+  for(const [id,node] of effectCache){node.points.visible=activeEffectIds.has(id);if(!node.points.visible&&now-node.lastSeen>15000){effectScene.remove(node.points);node.geo.dispose();node.material.dispose();effectCache.delete(id)}}
+  particleTotal=0;activeEffectCount=0;visibleStarCount=0;trailSegmentCount=0;effectGeometryBytes=0;
+  const renderClip=(c,age)=>{const id=String(c.id),type=resolveEffectName(c.type);c.type=type;const signature=[type,c.density,c.seed,c.irregularity,c.motionVariation,qualityNow,budgetScale.toFixed(3)].join('|');let node=effectCache.get(id);if(!node||node.signature!==signature){if(node){effectScene.remove(node.points);node.geo.dispose();node.material.dispose()}const built=buildEffectGeometry(c,budgetScale),material=makeEffectMaterial(c),points=new THREE.Points(built.geo,material);points.frustumCulled=false;points.renderOrder=10;effectScene.add(points);node={points,geo:built.geo,material,signature,count:built.count,starCount:built.starCount,bytes:built.bytes,lastSeen:now};effectCache.set(id,node)}node.lastSeen=now;node.points.visible=true;const transform=getFireworkLaunchTransform(c);node.points.position.copy(transform.position);node.points.quaternion.copy(transform.quaternion);const u=node.material.uniforms;u.uGravityDirection.value.copy(transform.gravityDirection);u.uTime.value=age;u.uSize.value=c.size;u.uSpread.value=c.spread;u.uGravity.value=c.gravity;u.uSpeed.value=c.speed;u.uTrail.value=c.trail;u.uTrailBrightness.value=c.trailBrightness;u.uGlow.value=c.glow;u.uBloom.value=c.bloom;u.uOpacity.value=c.opacity;u.uAfterglow.value=c.afterglow;u.uFade.value=c.fade;u.uIrregularity.value=c.irregularity;u.uMotionVariation.value=c.motionVariation;u.uColorVariation.value=c.colorVariation;u.uSymmetry.value=c.symmetry;u.uKind.value=shaderKind(type);u.uMulti.value=c.multicolor||['Multicolor','Multicolor Peony','Farbwechsel','Opal','Prisma'].includes(type)?1:0;u.uColorA.value.set(c.color);u.uColorB.value.set(c.secondary);u.uColorC.value.set(c.accent);particleTotal+=node.count;visibleStarCount+=node.starCount;trailSegmentCount+=node.count-node.starCount;effectGeometryBytes+=node.bytes;activeEffectCount++};
+  if(preview)renderClip(previewClipCache,((now-previewStartedAt)/1000)%3.6);else for(const c of visibleClips)renderClip(c,state.playhead-c.start);
+  perfData.effectMs=performance.now()-calcStart;updateEffectManipulator();const renderStart=performance.now(),query=beginGpuTimer(effectRenderer);effectRenderer.render(effectScene,effectCamera);endGpuTimer(query);perfData.effectRenderMs=performance.now()-renderStart;perfData.renderMs=perfData.effectRenderMs;recordRendererMetrics(effectRenderer);
+}
+function makeEffectThumbnail(name,index){
+  const type=resolveEffectName(name),p=effectProfile(type),seed=seedFor('thumb:'+type);let rnd=seed>>>0;const rand=()=>{rnd=(Math.imul(rnd,1664525)+1013904223)>>>0;return rnd/4294967296};
+  const n=Math.max(42,Math.min(100,Math.round(56*p.density)));const fake={type,seed,density:.22,irregularity:.03,motionVariation:.1};
+  // Use the simulation's deterministic point sampler through a light preview build.
+  const built=buildEffectGeometry(fake,1);const pos=built.geo.attributes.aDir.array,orig=built.geo.attributes.aOrigin.array,speeds=built.geo.attributes.aSpeed.array,cols=built.geo.attributes.aColor.array;const take=Math.min(n,built.starCount);const color='#f3d795',alt=color;let marks='',paths='';
+  for(let i=0;i<take;i++){const j=i*built.trails,x=42+(orig[j*3]+pos[j*3]*speeds[j]*.72)*27,y=31-(orig[j*3+1]+pos[j*3+1]*speeds[j]*.72)*22,z=orig[j*3+2]+pos[j*3+2]*speeds[j];const c=cols[j]>.64?alt:color;marks+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${z>.5?1.25:.82}" fill="${c}" opacity="${(.55+rand()*.4).toFixed(2)}"/>`;if(i%Math.max(1,Math.floor(take/12))===0)paths+=`<path d="M42 31L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${c}" stroke-width=".55" opacity=".42"/>`}
+  built.geo.dispose();const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="84" height="62" viewBox="0 0 84 62"><defs><linearGradient id="b" x2="0" y2="1"><stop stop-color="#13212a"/><stop offset="1" stop-color="#05070a"/></linearGradient><radialGradient id="g"><stop stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="#07111d" stop-opacity="0"/></radialGradient></defs><rect width="84" height="62" rx="6" fill="url(#b)"/><ellipse cx="42" cy="31" rx="33" ry="27" fill="url(#g)"/>${paths}${marks}<circle cx="42" cy="31" r="1.7" fill="#fff2cd"/></svg>`;return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+}
+
+})();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
     border-width: 1px;
