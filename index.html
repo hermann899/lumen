@@ -300,7 +300,7 @@ const FIREWORK_SOUND_CLIPS={
  bang_middle:{start:3.24,duration:0.56,label:'Mittlerer Knall'},
  huge_bang:{start:4.20,duration:1.44,label:'Riesiger Knall'}
 };
-let fireworkAtlasPromise=null,fireworkAtlasError=null,fireworkPreviewSource=null;
+let fireworkAtlasPromise=null,fireworkAtlasBuffer=null,fireworkPreviewSource=null;
 function inferredCaliber(clip){
  const bySize={XS:20,S:25,M:30,L:40,XL:60,XXL:75};
  return Number(clip?.caliber)&&clip.caliber!=='auto'?Number(clip.caliber):(bySize[clip?.sizeClass]||30);
@@ -315,7 +315,7 @@ function resolveFireworkAtlasSound(clip){
  return 'huge_bang';
 }
 async function loadFireworkSoundAtlas(){
- if(fireworkAtlasError)throw fireworkAtlasError;
+ if(fireworkAtlasBuffer)return fireworkAtlasBuffer;
  if(!fireworkAtlasPromise){
   fireworkAtlasPromise=(async()=>{
    const response=await fetch(FIREWORK_SOUND_ATLAS_URL,{cache:'force-cache'});
@@ -324,8 +324,9 @@ async function loadFireworkSoundAtlas(){
    const buffer=await ensureAudioContext().decodeAudioData(bytes.slice(0));
    const required=Math.max(...Object.values(FIREWORK_SOUND_CLIPS).map(c=>c.start+c.duration));
    if(buffer.duration<required-.03)throw new Error('atlas.mp3 ist zu kurz: erwartet werden mindestens '+required.toFixed(2)+' Sekunden, gefunden wurden '+buffer.duration.toFixed(2)+' Sekunden.');
+   fireworkAtlasBuffer=buffer;
    return buffer;
-  })().catch(error=>{fireworkAtlasError=error;throw error});
+  })().catch(error=>{fireworkAtlasPromise=null;throw error});
  }
  return fireworkAtlasPromise;
 }
@@ -336,8 +337,10 @@ async function previewFireworkAtlasSound(clip){
  if(!segment){toast('Unbekannter Sound im Atlas.');return}
  try{
   const ctx=ensureAudioContext();
-  if(ctx.state==='suspended')await ctx.resume();
+  if(ctx.state!=='running')await ctx.resume();
+  if(ctx.state!=='running')throw new Error('Der Browser hat die Audiowiedergabe blockiert.');
   const buffer=await loadFireworkSoundAtlas();
+  if(ctx.state!=='running')await ctx.resume();
   if(fireworkPreviewSource){try{fireworkPreviewSource.stop()}catch{}fireworkPreviewSource=null}
   const source=ctx.createBufferSource(),gain=ctx.createGain();
   source.buffer=buffer;gain.gain.value=(clip.soundVolume??.24)*state.masterVolume;
@@ -346,6 +349,37 @@ async function previewFireworkAtlasSound(clip){
   fireworkPreviewSource=source;source.start(0,segment.start,segment.duration);
   toast('Soundtest: '+segment.label);
  }catch(error){console.warn('Lumen Studio sound atlas preview failed',error);toast('Soundatlas nicht verfügbar: '+error.message)}
+}
+function scheduleFireworkTimelineAhead(buffer,fromTime=state.playhead){
+ if(!buffer||!state.playing)return 0;
+ const ctx=ensureAudioContext(),startAtBase=ctx.currentTime+.06;
+ let scheduled=0;
+ for(const clip of state.clips){
+  if(clip.sound==='none'||!isTrackAudible(clip,'effect'))continue;
+  const soundId=clip.sound==='auto'?resolveFireworkAtlasSound(clip):clip.sound;
+  const segment=FIREWORK_SOUND_CLIPS[soundId];
+  if(!segment)continue;
+  const onset=clip.start+.48,age=fromTime-onset;
+  if(age>=segment.duration)continue;
+  const key='fx:'+clip.id;
+  if(audioLive.has(key))continue;
+  const offset=Math.max(0,age),remaining=segment.duration-offset;
+  if(remaining<.02)continue;
+  const track=getTrackFor(clip,'effect');
+  const volume=(clip.soundVolume??.24)*(track?.volume??1)*state.masterVolume;
+  if(volume<=.0001)continue;
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=buffer;
+  gain.gain.setValueAtTime(volume,startAtBase+Math.max(0,-age));
+  source.connect(gain);gain.connect(audioMaster);
+  if(audioDestination)gain.connect(audioDestination);
+  const entry={source,gain,preScheduled:true,onset,end:onset+segment.duration};
+  audioLive.set(key,entry);
+  source.onended=()=>{if(audioLive.get(key)===entry)audioLive.delete(key);source.disconnect();gain.disconnect()};
+  try{source.start(startAtBase+Math.max(0,-age),segment.start+offset,remaining);scheduled++}
+  catch(error){audioLive.delete(key);source.disconnect();gain.disconnect();console.warn('Lumen Studio could not schedule firework audio',error)}
+ }
+ return scheduled;
 }
 function updateFireworkSoundHint(clip){
  const hint=$('#fireworkSoundHint');if(!hint)return;
@@ -553,15 +587,50 @@ function syncTimelineAudio(){
   const soundId=c.sound==='auto'?resolveFireworkAtlasSound(c):c.sound;
   const segment=FIREWORK_SOUND_CLIPS[soundId];if(!segment)continue;
   const age=state.playhead-(c.start+.48);
-  if(age<=lookahead&&age>-segment.duration){
-   const track=getTrackFor(c,'effect'),key='fx:'+c.id;audioWanted.add(key);
+  const key='fx:'+c.id,existing=audioLive.get(key);
+  if(existing?.preScheduled&&age<segment.duration){
+   audioWanted.add(key);
+  }else if(fireworkAtlasBuffer&&age<=lookahead&&age>-segment.duration){
+   const track=getTrackFor(c,'effect');audioWanted.add(key);
    scheduleTimelineAudio(key,{...c,soundVolume:(c.soundVolume??.24)*(track?.volume??1)},age,soundId);
   }
  }
  for(const [key,entry]of audioLive)if(!audioWanted.has(key)&&entry?.source){try{entry.source.stop()}catch{}audioLive.delete(key)}
 }
 function ensureAudioContext(){if(!audioContext){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error('Web Audio API ist in diesem Browser nicht verfügbar.');audioContext=new Ctx();audioMaster=audioContext.createGain();audioMaster.gain.value=state.masterVolume;audioMaster.connect(audioContext.destination)}return audioContext}
-async function startLumenPlayback(){if(state.playhead>=timelineEnd())state.playhead=0;try{const ctx=ensureAudioContext();if(ctx.state==='suspended'||ctx.state==='interrupted')await ctx.resume();if(ctx.state!=='running')throw new Error('Der Browser hält Audio an. Tippe erneut auf Wiedergabe, um Audio freizugeben.')}catch(error){state.playing=false;clockRunning=false;$('#playBtn').textContent='▶';toast('Audio konnte nicht gestartet werden: '+error.message);$('#saveStatus').textContent='Audio blockiert · Wiedergabe erneut antippen';return}previewType=null;state.playing=true;clockAnchorTimeline=state.playhead;clockAnchorWall=performance.now();clockRunning=true;$('#playBtn').textContent='Ⅱ';syncBillboardVideo();invalidateRender()}
+async function startLumenPlayback(){
+ let startTime=state.playhead>=timelineEnd()?0:state.playhead;
+ let ctx;
+ try{
+  ctx=ensureAudioContext();
+  if(ctx.state!=='running')await ctx.resume();
+  if(ctx.state!=='running')throw new Error('Der Browser hält Audio an. Tippe erneut auf Wiedergabe, um Audio freizugeben.');
+ }catch(error){
+  state.playing=false;clockRunning=false;$('#playBtn').textContent='▶';
+  toast('Audio konnte nicht gestartet werden: '+error.message);
+  $('#saveStatus').textContent='Audio blockiert · Wiedergabe erneut antippen';
+  return;
+ }
+ const hasAudibleFireworks=state.clips.some(c=>c.sound!=='none'&&isTrackAudible(c,'effect'));
+ let atlasBuffer=null,atlasError=null;
+ if(hasAudibleFireworks){
+  toast('Feuerwerk-Sounds werden geladen …');
+  try{atlasBuffer=await loadFireworkSoundAtlas()}catch(error){atlasError=error}
+ }
+ if(state.playhead>=timelineEnd())startTime=0;
+ else startTime=state.playhead;
+ previewType=null;state.playing=true;
+ clockAnchorTimeline=startTime;clockAnchorWall=performance.now();clockRunning=true;
+ $('#playBtn').textContent='Ⅱ';
+ if(atlasBuffer){
+  try{scheduleFireworkTimelineAhead(atlasBuffer,startTime)}
+  catch(error){console.warn('Lumen Studio firework timeline scheduling failed',error);toast('Feuerwerk-Sounds konnten nicht geplant werden: '+error.message)}
+ }else if(atlasError){
+  console.warn('Lumen Studio sound atlas preload failed',atlasError);
+  toast('Feuerwerk-Sounds nicht geladen: '+atlasError.message);
+ }
+ syncBillboardVideo();invalidateRender();
+}
 $('#playBtn').onclick=()=>{if(state.playing){state.playing=false;clockRunning=false;stopTimelineAudio();$('#playBtn').textContent='▶';invalidateRender()}else void startLumenPlayback()};
 const lumenBaseBuildOfflineAudioMix=buildOfflineAudioMix;
 
