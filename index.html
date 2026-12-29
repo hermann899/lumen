@@ -293,15 +293,20 @@ if(m==='effects'||m==='show'){renderEffectInspector(i,sel);return}
  i.innerHTML=`<div class="heading">${m==='product'?'Produktdesign':'Projektübersicht'}</div><div class="description">Echte 3D-Geometrie · PBR-Material · Studio-Licht</div><div class="field"><label>Produktname</label><input type="text" id="productName" value="${esc(state.product.name)}"></div><div class="field"><label>Marke</label><input type="text" id="brandName" value="${esc(state.product.brand)}"></div><div class="two"><div class="field"><label>Grundfarbe</label><input type="color" id="productColor" value="${state.product.color}"></div><div class="field"><label>Akzent</label><input type="color" id="productAccent" value="${state.product.accent}"></div></div>${rangeField('Breitenverhältnis','width',state.product.width,.65,1.4)}${rangeField('Höhenverhältnis','height',state.product.height,.7,1.5)}<div class="field"><label>PBR-Oberfläche</label><select id="finish">${Object.keys(surfaceMap).map(v=>`<option ${state.product.finish===v?'selected':''}>${v}</option>`).join('')}</select></div><hr class="separator"><div class="section-title">Studio-Licht</div><div class="field"><label>Preset</label><select id="lightingPreset">${Object.keys(lightPresets).map(v=>`<option ${state.lightingPreset===v?'selected':''}>${v}</option>`).join('')}</select></div>${[['key','Key Light'],['fill','Fill Light'],['rim','Rim Light'],['top','Top Light'],['ambient','Umgebungslicht']].map(([k,l])=>`<div class="field"><label>${l}<output id="light_${k}_out">${Number(state.lighting[k]).toFixed(2)}</output></label><input type="range" data-light="${k}" min="0" max="4" step=".05" value="${state.lighting[k]}"></div>`).join('')}<div class="two"><div class="field"><label>Key-Farbe</label><input type="color" id="keyColor" value="${state.lighting.keyColor||'#ffe6c6'}"></div><div class="field"><label>Fill-Farbe</label><input type="color" id="fillColor" value="${state.lighting.fillColor||'#c9dcff'}"></div></div><div class="two"><div class="field"><label>Rim-Farbe</label><input type="color" id="rimColor" value="${state.lighting.rimColor||'#e5d6b3'}"></div><div class="field"><label>Top-Farbe</label><input type="color" id="topColor" value="${state.lighting.topColor||'#fff1d8'}"></div></div><div class="field"><label>Umgebungsfarbe</label><input type="color" id="ambientColor" value="${state.lighting.ambientColor||'#dce6e8'}"></div><div class="field"><label>Position des Lichts</label><select id="lightPositionSelect"><option value="key">Key Light</option><option value="fill">Fill Light</option><option value="rim">Rim Light</option><option value="top">Top Light</option></select></div><div class="xyz"><div><label>X</label><input id="lightPosX" type="number" step="0.1" min="-12" max="12"></div><div><label>Y</label><input id="lightPosY" type="number" step="0.1" min="-12" max="12"></div><div><label>Z</label><input id="lightPosZ" type="number" step="0.1" min="-12" max="12"></div></div><hr class="separator"><div class="section-title">Kamera</div><div class="chip-row">${['Vorderansicht','Rückansicht','Seite','Draufsicht','Perspektive','Einpassen'].map(v=>`<button class="chip" data-camera="${v}">${v}</button>`).join('')}</div><div class="two"><button class="btn" id="saveCamera">Ansicht speichern</button><select id="cameraPreset"><option value="">Gespeicherte Ansichten</option>${state.cameraPresets.map((p,n)=>`<option value="${n}">${esc(p.name)}</option>`).join('')}</select></div><div class="chip-row" style="margin-top:8px">${['Studio','Nacht','Neutral'].map(v=>`<button class="chip ${state.env===v?'active':''}" data-env="${v}">${v}</button>`).join('')}</div>`;
  $('#productName').oninput=e=>{state.product.name=e.target.value;changed(false)};$('#brandName').oninput=e=>{state.product.brand=e.target.value;changed(false)};$('#productColor').oninput=e=>{state.product.color=e.target.value;changed(false)};$('#productAccent').oninput=e=>{state.product.accent=e.target.value;changed(false)};$('#finish').onchange=e=>{state.product.finish=e.target.value;changed(true)};i.querySelectorAll('[data-key]').forEach(el=>el.oninput=e=>{state.product[e.target.dataset.key]=+e.target.value;i.querySelector('#out_'+e.target.dataset.key).textContent=state.product[e.target.dataset.key].toFixed(2);changed(true)});i.querySelectorAll('[data-env]').forEach(b=>b.onclick=()=>{state.env=b.dataset.env;changed(false)});$('#lightingPreset').onchange=e=>setLightingPreset(e.target.value);i.querySelectorAll('[data-light]').forEach(el=>el.oninput=e=>{state.lighting[e.target.dataset.light]=+e.target.value;$('#light_'+e.target.dataset.light+'_out').textContent=state.lighting[e.target.dataset.light].toFixed(2);updateEnvironment();changed(false)});$('#keyColor').oninput=e=>{state.lighting.keyColor=e.target.value;updateEnvironment();changed(false)};$('#fillColor').oninput=e=>{state.lighting.fillColor=e.target.value;updateEnvironment();changed(false)};$('#rimColor').oninput=e=>{state.lighting.rimColor=e.target.value;updateEnvironment();changed(false)};$('#topColor').oninput=e=>{state.lighting.topColor=e.target.value;updateEnvironment();changed(false)};$('#ambientColor').oninput=e=>{state.lighting.ambientColor=e.target.value;updateEnvironment();changed(false)};const positionSelect=$('#lightPositionSelect'),syncLightPosition=()=>{const p=state.lighting[positionSelect.value+'Pos']||[0,0,0];$('#lightPosX').value=p[0];$('#lightPosY').value=p[1];$('#lightPosZ').value=p[2]};positionSelect.onchange=syncLightPosition;['X','Y','Z'].forEach((axis,index)=>$('#lightPos'+axis).oninput=e=>{const key=positionSelect.value+'Pos',p=state.lighting[key]||[0,0,0];p[index]=Math.max(-12,Math.min(12,Number(e.target.value)||0));state.lighting[key]=p;updateEnvironment();changed(false)});syncLightPosition();i.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{if(b.dataset.camera==='Einpassen')fitModel();else setCameraView(b.dataset.camera)});$('#saveCamera').onclick=saveCameraPreset;$('#cameraPreset').onchange=e=>{if(e.target.value!=='')recallCameraPreset(+e.target.value)};}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-const soundDurations={burst:.72,willow:2.35,crackle:1.55,whistle:1.25,sparkle:1.05,ambience:6};const FIREWORK_SOUND_ATLAS_URL=new URL('./atlas.mp3',document.baseURI).href;
+const soundDurations={burst:.72,willow:2.35,crackle:1.55,whistle:1.25,sparkle:1.05,ambience:6};
+// WAV liegt direkt neben index.html. Alle Zeitangaben sind Sekunden innerhalb der Atlas-Datei.
+const FIREWORK_SOUND_ATLAS_URL=new URL('./atlas.wav',document.baseURI).href;
+// Der Zeitbereich wird über Start- und Endgrenze definiert; duration wird exakt daraus berechnet.
 const FIREWORK_SOUND_CLIPS={
- crackling:{start:0.0,duration:1.07,label:'Crackling'},
- bang_large:{start:1.08,duration:1.13,label:'Großer Knall'},
- bang_small:{start:2.21,duration:1.03,label:'Kleiner Knall'},
- bang_middle:{start:3.24,duration:0.56,label:'Mittlerer Knall'},
- huge_bang:{start:4.20,duration:1.44,label:'Riesiger Knall'},
- 'huge bang':{start:4.20,duration:1.44,label:'Riesiger Knall'}
+ crackling:{start:0.00,end:1.07,duration:1.07,label:'Crackling'},
+ bang_large:{start:1.08,end:2.21,duration:2.21-1.08,label:'Großer Knall'},
+ bang_small:{start:2.21,end:3.24,duration:3.24-2.21,label:'Kleiner Knall'},
+ bang_middle:{start:3.24,end:3.80,duration:3.80-3.24,label:'Mittlerer Knall'},
+ huge_bang:{start:4.20,end:5.64,duration:5.64-4.20,label:'Riesiger Knall'}
 };
+// Feuerwerk-Sound startet leicht nach Clipbeginn, passend zum visuellen Burst.
+// Dieser Versatz verändert NICHT den Ausschnitt innerhalb atlas.wav.
+const FIREWORK_SOUND_TIMELINE_OFFSET=0.48;
 let fireworkAtlasPromise=null,fireworkAtlasBuffer=null,fireworkPreviewSource=null;
 function inferredCaliber(clip){
  const bySize={XS:20,S:25,M:30,L:40,XL:60,XXL:75};
@@ -321,11 +326,12 @@ async function loadFireworkSoundAtlas(){
  if(!fireworkAtlasPromise){
   fireworkAtlasPromise=(async()=>{
    const response=await fetch(FIREWORK_SOUND_ATLAS_URL,{cache:'force-cache'});
-   if(!response.ok)throw new Error('atlas.mp3 konnte nicht geladen werden (HTTP '+response.status+'). Lege atlas.mp3 direkt neben index.html im GitHub-Pages-Verzeichnis ab.');
+   if(!response.ok)throw new Error('atlas.wav konnte nicht geladen werden (HTTP '+response.status+'). Lege atlas.wav direkt neben index.html im GitHub-Pages-Verzeichnis ab.');
    const bytes=await response.arrayBuffer();
    const buffer=await ensureAudioContext().decodeAudioData(bytes.slice(0));
-   const required=Math.max(...Object.values(FIREWORK_SOUND_CLIPS).map(c=>c.start+c.duration));
-   if(buffer.duration<required-.03)throw new Error('atlas.mp3 ist zu kurz: erwartet werden mindestens '+required.toFixed(2)+' Sekunden, gefunden wurden '+buffer.duration.toFixed(2)+' Sekunden.');
+   const required=Math.max(...Object.values(FIREWORK_SOUND_CLIPS).map(c=>c.end));
+   const sampleTolerance=1/buffer.sampleRate;
+   if(buffer.duration+sampleTolerance<required)throw new Error('atlas.wav ist zu kurz: benötigt werden mindestens '+required.toFixed(2)+' Sekunden (bis einschließlich '+required.toFixed(2)+' s), gefunden wurden '+buffer.duration.toFixed(3)+' Sekunden.');
    fireworkAtlasBuffer=buffer;
    return buffer;
   })().catch(error=>{fireworkAtlasPromise=null;throw error});
@@ -371,7 +377,7 @@ async function scheduleTimelineAudio(key,clip,age,atlasSoundId=null){
   const segment=isAtlasEffect?FIREWORK_SOUND_CLIPS[atlasSoundId]:null;
   const buffer=isAtlasEffect?await loadFireworkSoundAtlas():await audioBufferFor(clip);
   if(audioLive.get(key)!==pending||!state.playing)return;
-  const onset=isAtlasEffect?clip.start+.48:clip.start;
+  const onset=isAtlasEffect?clip.start+FIREWORK_SOUND_TIMELINE_OFFSET:clip.start;
   const currentAge=state.playhead-onset;
   const duration=isAtlasEffect?segment.duration:Math.min(buffer.duration,clip.duration);
   if(currentAge>=duration||currentAge<-.14){audioLive.delete(key);return}
@@ -397,7 +403,7 @@ async function scheduleTimelineAudio(key,clip,age,atlasSoundId=null){
   if(atlasSoundId&&!scheduleTimelineAudio.atlasErrorShown){scheduleTimelineAudio.atlasErrorShown=true;toast('Feuerwerk-Soundatlas konnte nicht geladen werden: '+error.message)}
  }
 }
-function updateTimelineFlash(){const el=$('#burstFlash');if(!el)return;let flash=0;for(const c of state.clips){const age=state.playhead-c.start;if(age>=0){flash=Math.max(flash,.22*Math.exp(-age*24),.4*Math.exp(-Math.abs(age-.48)*24))}}el.style.opacity=String(Math.min(.48,flash))}
+function updateTimelineFlash(){const el=$('#burstFlash');if(!el)return;let flash=0;for(const c of state.clips){const age=state.playhead-c.start;if(age>=0){flash=Math.max(flash,.22*Math.exp(-age*24),.4*Math.exp(-Math.abs(age-FIREWORK_SOUND_TIMELINE_OFFSET)*24))}}el.style.opacity=String(Math.min(.48,flash))}
 function timelineClipElement(item,kind,selected=false){const el=document.createElement('div');el.className=`clip ${kind==='audio'?'audio':kind==='text'?'textclip':''} ${selected?'selected':''}`;el.dataset.id=item.id;el.style.left=(item.start*16)+'px';el.style.width=Math.max(70,item.duration*16)+'px';el.style.top=(22+item.track*35+4)+'px';el.title=`${item.name||item.title||item.type} · ${item.duration.toFixed(1)} s`;if(kind==='audio'&&item.peaks?.length){el.textContent=item.name;const wave=document.createElement('span');wave.className='audio-wave';for(const peak of item.peaks.slice(0,72)){const bar=document.createElement('i');bar.style.height=`${Math.max(2,Math.round(peak*11))}px`;wave.append(bar)}el.append(wave)}else el.textContent=item.title||item.text||item.type||item.name;el.addEventListener('click',ev=>{ev.stopPropagation();state.playing=false;stopTimelineAudio();previewType=null;state.playhead=item.start; if(kind==='effect'){state.selected=item.id;state.selectedAudio=null;state.playhead=item.start+Math.min(item.duration*.52,1.35)}else if(kind==='audio'){state.selectedAudio=item.id;state.selected=null}else{state.mode='billboard';state.billboard.selectedLayerId=item.id}placePlayhead();syncBillboardVideo();renderAll()});el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();state.playing=false;stopTimelineAudio();$('#playBtn').textContent='▶';el.setPointerCapture(ev.pointerId);const x0=ev.clientX,original=item.start,move=e=>{item.start=Math.max(0,original+(e.clientX-x0)/16);el.style.left=(item.start*16)+'px';if(kind==='effect'&&$('#clipStart'))$('#clipStart').value=item.start.toFixed(1);placePlayhead();syncBillboardVideo()},up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);changed(false)};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up)});return el}
 function renderTimeline(){const ruler=$('#ruler'),area=$('#trackArea');ruler.innerHTML='';const maxTime=Math.min(240,Math.max(40,timelineEnd()+5));for(let t=0;t<=maxTime;t+=5){const x=document.createElement('div');x.className='tick';x.textContent=fmt(t);ruler.append(x)}area.style.width=`${Math.max(800,(maxTime+1)*16)}px`;$$('.clip').forEach(e=>e.remove());for(const c of state.clips)area.append(timelineClipElement(c,'effect',state.selected===c.id));for(const c of state.audioClips)area.append(timelineClipElement(c,'audio',state.selectedAudio===c.id));for(const l of state.billboard.layers)if(l.visible)area.append(timelineClipElement({id:l.id,name:l.name,text:l.text,start:l.start,duration:l.duration,track:6},'text',state.mode==='billboard'&&state.billboard.selectedLayerId===l.id));$('#loopBtn').classList.toggle('loop-on',state.loop);placePlayhead()}
 function placePlayhead(updateTime=true){const x=state.playhead*16,el=$('#playhead');if(el)el.style.left=x+'px';if(updateTime){const tc=$('#timecode');if(tc)tc.textContent=fmt(state.playhead)}}
@@ -442,7 +448,7 @@ async function buildOfflineAudioMix(start,duration,sampleRate=48000){
   if(!segment)continue;
   atlasBuffer=atlasBuffer||await loadFireworkSoundAtlas();
   const track=getTrackFor(c,'effect');
-  sources.push([atlasBuffer,{...c,soundVolume:(c.soundVolume??.24)*(track?.volume??1)},c.start+.48,segment.duration,true,segment.start]);
+  sources.push([atlasBuffer,{...c,soundVolume:(c.soundVolume??.24)*(track?.volume??1)},c.start+FIREWORK_SOUND_TIMELINE_OFFSET,segment.duration,true,segment.start]);
  }
  for(const [buffer,clip,at,len,isEffect,bufferStart] of sources)addClip(buffer,clip,at,len,isEffect,bufferStart);
  return await ctx.startRendering();
@@ -563,7 +569,7 @@ function syncTimelineAudio(){
   const soundId=c.sound==='auto'?resolveFireworkAtlasSound(c):c.sound;
   const segment=FIREWORK_SOUND_CLIPS[soundId];
   if(!segment)continue;
-  const onset=c.start+.48;
+  const onset=c.start+FIREWORK_SOUND_TIMELINE_OFFSET;
   const age=state.playhead-onset;
   if(age<=lookahead&&age> -segment.duration){
    const key='fx:'+c.id;
