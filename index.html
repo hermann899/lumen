@@ -504,7 +504,7 @@ $('#fileInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)retur
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#deleteBtn').onclick=deleteSelected;$('#envBtn').onclick=()=>{const envs=['Nacht (tiefschwarz)','Nacht (blau)','Landschaft','Seeufer','Stadtsilhouette','Testumgebung'];const i=envs.indexOf(state.env);state.env=envs[(i+1+envs.length)%envs.length];updateEffectEnvironment();changed(false)};$('#resetView').onclick=()=>{if(state.mode==='effects'||state.mode==='show'){if(effectCamera&&effectOrbit){effectCamera.position.set(0,.15,12);effectCamera.fov=54;effectCamera.updateProjectionMatrix();effectOrbit.target.set(0,0,0);effectOrbit.update();state.effectCamera={position:effectCamera.position.toArray(),target:effectOrbit.target.toArray(),fov:effectCamera.fov};save(true)}}else if(camera&&orbit)animateCamera([3.35,2.5,4.7],[0,0,0]);else toast('3D-Kamera ist nicht verfügbar')};$('#diagToggle').onclick=()=>{diagnosticsVisible=!diagnosticsVisible;$('#diagPanel').classList.toggle('hidden',!diagnosticsVisible);invalidateRender()};$('#stepBackBtn').onclick=()=>stepFrame(-1);$('#stepForwardBtn').onclick=()=>stepFrame(1);$('#loopBtn').onclick=()=>{state.loop=!state.loop;$('#loopBtn').classList.toggle('loop-on',state.loop);changed(false)};$('#playBtn').onclick=()=>{if(!state.playing&&state.playhead>=timelineEnd())state.playhead=0;previewType=null;state.playing=!state.playing;if(state.playing){clockAnchorTimeline=state.playhead;clockAnchorWall=performance.now();clockRunning=true;ensureAudioContext().resume().catch(error=>toast(error.message))}else{clockRunning=false;stopTimelineAudio()}$('#playBtn').textContent=state.playing?'Ⅱ':'▶';syncBillboardVideo();invalidateRender()};$('#stopBtn').onclick=()=>{state.playing=false;clockRunning=false;stopTimelineAudio();state.playhead=0;previewType=null;$('#playBtn').textContent='▶';placePlayhead();syncBillboardVideo();updateBillboardSurface();invalidateRender()};
 window.addEventListener('keydown',e=>{const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'&&!typing){deleteSelected()}});
 let scrubPointer=null;$('#timelineScroll').addEventListener('pointerdown',e=>{if(e.target.closest('.clip'))return;timelineScrubbing=true;scrubPointer=e.pointerId;$('#timelineScroll').setPointerCapture(e.pointerId);state.playing=false;$('#playBtn').textContent='▶';const r=$('#trackArea').getBoundingClientRect();setPlayhead((e.clientX-r.left)/16)});$('#timelineScroll').addEventListener('pointermove',e=>{if(!timelineScrubbing||e.pointerId!==scrubPointer)return;const r=$('#trackArea').getBoundingClientRect();setPlayhead((e.clientX-r.left)/16)});const finishScrub=e=>{if(e.pointerId===scrubPointer){timelineScrubbing=false;scrubPointer=null}};$('#timelineScroll').addEventListener('pointerup',finishScrub);$('#timelineScroll').addEventListener('pointercancel',finishScrub);
-window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();if(!state.playing&&state.playhead>=timelineEnd())state.playhead=0;previewType=null;state.playing=!state.playing;if(state.playing)try{ensureAudioContext().resume()}catch(error){toast(error.message)}else stopTimelineAudio();$('#playBtn').textContent=state.playing?'Ⅱ':'▶';lastFrame=performance.now();invalidateRender()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}});
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)&&!document.activeElement?.isContentEditable&&!document.activeElement?.closest?.('[contenteditable="true"]')){e.preventDefault();if(!state.playing&&state.playhead>=timelineEnd())state.playhead=0;previewType=null;state.playing=!state.playing;if(state.playing)try{ensureAudioContext().resume()}catch(error){toast(error.message)}else stopTimelineAudio();$('#playBtn').textContent=state.playing?'Ⅱ':'▶';lastFrame=performance.now();invalidateRender()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}});
 function resize(){resizeThree()}window.addEventListener('resize',resize);
 function timelineEnd(){let end=12;for(const c of state.clips)end=Math.max(end,c.start+c.duration);for(const c of state.audioClips||[])end=Math.max(end,c.start+c.duration);for(const l of state.billboard?.layers||[])if(l.visible)end=Math.max(end,l.start+l.duration);for(const k of state.cameraKeyframes||[])end=Math.max(end,k.start);return Math.min(240,end)}function setPlayhead(time){state.playing=false;clockRunning=false;stopTimelineAudio();state.playhead=Math.max(0,Math.min(240,Number(time)||0));previewType=null;updateBillboardSurface();updateTimelineFlash();placePlayhead();syncBillboardVideo();invalidateRender()}function stepFrame(direction){state.playing=false;clockRunning=false;$('#playBtn').textContent='▶';setPlayhead(state.playhead+direction/30)}function draw(now){
 rafHandle=0;if(mp4Job)return;const frameStart=performance.now();let shouldDraw=renderDirty;renderDirty=false;const isEffectMode=['effects','show','render'].includes(state.mode);let timelineChanged=false;
@@ -711,6 +711,138 @@ function deleteSelected(){const audio=state.audioClips.find(x=>String(x.id)===St
 $('#addCameraKeyframeBtn').onclick=addCameraKeyframe;$('#duplicateBtn').onclick=()=>{const audio=state.audioClips.find(x=>String(x.id)===String(state.selectedAudio)),camera=state.cameraKeyframes.find(x=>String(x.id)===String(state.selectedCameraKeyframe)),effect=selectedClip(),keys=state.timelineSelection?.length?state.timelineSelection:audio?[itemKey('audio',audio)]:camera?[itemKey('camera',camera)]:effect?[itemKey('effect',effect)]:[];const copies=keys.map(key=>{const [kind]=key.split('|'),item=trackForKey(key);return item?{kind,item:duplicateTimelineItem(kind,item)}:null}).filter(Boolean);state.timelineSelection=copies.map(x=>itemKey(x.kind,x.item));changed(false)};$('#timelineScroll').addEventListener('pointerdown',e=>{if(e.target.closest('.clip'))return;e.preventDefault();e.stopImmediatePropagation();timelineScrubbing=true;scrubPointer=e.pointerId;try{$('#timelineScroll').setPointerCapture(e.pointerId)}catch{}state.playing=false;clockRunning=false;stopTimelineAudio();$('#playBtn').textContent='▶';setPlayhead(snapTime(timeAtX(e.clientX)))},true);$('#timelineScroll').addEventListener('pointermove',e=>{if(!timelineScrubbing||e.pointerId!==scrubPointer||e.target.closest('.clip'))return;e.stopImmediatePropagation();setPlayhead(snapTime(timeAtX(e.clientX)))},true);
 
 applyLayout(false);initThree();initEffectEngine();if(state.billboard.videoData)loadBillboardVideo().catch(error=>toast(error.message));renderAll();resize();resizeObserver=new ResizeObserver(()=>resize());resizeObserver.observe($('.stage'));invalidateRender();restoreIndexedDb();window.addEventListener('pagehide',()=>{clearTimeout(threeTimer);clearTimeout(changed.saveTimer);clearTimeout(initEffectEngine.cameraSaveTimer);resizeObserver?.disconnect();orbit?.dispose();effectOrbit?.dispose();for(const node of effectCache.values()){node.geo.dispose();node.material.dispose()}effectCache.clear();disposeModel();if(contactShadow){contactShadow.geometry.dispose();contactShadow.material.map?.dispose();contactShadow.material.dispose()}if(ground){ground.geometry.dispose();ground.material.dispose()}renderer?.dispose();effectRenderer?.dispose()});
+
+// Timeline UX fixes: preserve scroll position and add editor-style keyboard shortcuts.
+const lumenBaseRenderTimelineForScroll = renderTimeline;
+let lumenTimelineRestoreFrame = 0;
+renderTimeline = function(...args) {
+  const sc = $('#timelineScroll');
+  const labels = $('#trackLabels');
+  const savedLeft = sc ? sc.scrollLeft : 0;
+  const savedTop = sc ? sc.scrollTop : 0;
+  const wasPlaying = !!state.playing;
+  const result = lumenBaseRenderTimelineForScroll.apply(this, args);
+  if (sc && !wasPlaying) {
+    const restoreScroll = () => {
+      if (!sc.isConnected || state.playing) return;
+      sc.scrollLeft = savedLeft;
+      sc.scrollTop = savedTop;
+      if (labels) labels.scrollTop = sc.scrollTop;
+      syncTrackLabelScroll();
+    };
+    restoreScroll();
+    if (lumenTimelineRestoreFrame) cancelAnimationFrame(lumenTimelineRestoreFrame);
+    lumenTimelineRestoreFrame = requestAnimationFrame(() => {
+      lumenTimelineRestoreFrame = 0;
+      restoreScroll();
+    });
+  }
+  return result;
+};
+
+// The internal clipboard stores snapshots of selected effect clips only.
+let lumenEffectClipboard = [];
+function lumenSelectedEffectClips() {
+  const selectedKeys = Array.isArray(state.timelineSelection) ? state.timelineSelection : [];
+  if (selectedKeys.length) {
+    return selectedKeys
+      .filter(key => String(key).startsWith('effect|'))
+      .map(key => trackForKey(key))
+      .filter(item => item && state.clips.some(clip => String(clip.id) === String(item.id)));
+  }
+  const single = selectedClip();
+  return single ? [single] : [];
+}
+function lumenCopySelectedEffects(cut = false) {
+  const items = lumenSelectedEffectClips();
+  if (!items.length) return false;
+  lumenEffectClipboard = items.map(item => ({ item: structuredClone(item) }));
+  if (cut) {
+    const keys = items.map(item => itemKey('effect', item));
+    deleteTimelineKeys(keys);
+    state.selected = null;
+    state.selectedAudio = null;
+    state.selectedCameraKeyframe = null;
+    state.timelineSelection = [];
+    changed(false);
+    toast(items.length === 1 ? 'Effekt ausgeschnitten' : items.length + ' Effekte ausgeschnitten');
+  } else {
+    toast(items.length === 1 ? 'Effekt kopiert' : items.length + ' Effekte kopiert');
+  }
+  return true;
+}
+function lumenPasteEffectsAtPlayhead() {
+  if (!lumenEffectClipboard.length) return false;
+  const unlockedEffectTracks = state.tracks.filter(track => track.kind === 'effect' && !track.locked);
+  if (!unlockedEffectTracks.length) {
+    toast('Keine entsperrte Feuerwerksspur zum Einfügen vorhanden.');
+    return true;
+  }
+  const firstOriginalStart = Math.min(...lumenEffectClipboard.map(entry => Number(entry.item.start) || 0));
+  const pasteStart = snapTime(state.playhead);
+  const inserted = [];
+  for (const entry of lumenEffectClipboard) {
+    const original = entry.item;
+    let destination = state.tracks.find(track => track.kind === 'effect' && track.id === original.trackId && !track.locked);
+    if (!destination && state.selectedTrackId) {
+      const selectedTrack = state.tracks.find(track => track.id === state.selectedTrackId && track.kind === 'effect' && !track.locked);
+      if (selectedTrack) destination = selectedTrack;
+    }
+    if (!destination) destination = unlockedEffectTracks[0];
+    const clone = structuredClone(original);
+    clone.id = makeProjectId();
+    clone.start = Math.max(0, pasteStart + (Number(original.start) || 0) - firstOriginalStart);
+    clone.trackId = destination.id;
+    clone.seed = seedFor(clone.id);
+    const legacyTrackIndex = state.tracks.filter(track => track.kind === 'effect').findIndex(track => track.id === destination.id);
+    clone.track = Math.max(0, legacyTrackIndex);
+    state.clips.push(clone);
+    inserted.push(clone);
+  }
+  if (!inserted.length) return true;
+  state.timelineSelection = inserted.map(item => itemKey('effect', item));
+  state.selected = inserted[0].id;
+  state.selectedAudio = null;
+  state.selectedCameraKeyframe = null;
+  state.selectedTrackId = inserted[0].trackId;
+  changed(false);
+  toast(inserted.length === 1 ? 'Effekt am Abspielkopf eingefügt' : inserted.length + ' Effekte am Abspielkopf eingefügt');
+  return true;
+}
+
+// Capture phase prevents the older global Space handler from toggling playback twice.
+window.addEventListener('keydown', event => {
+  const active = document.activeElement;
+  const tag = active?.tagName;
+  const isEditingText = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)
+    || !!active?.isContentEditable
+    || !!active?.closest?.('[contenteditable="true"]');
+
+  if (event.code === 'Space' && !isEditingText) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) $('#playBtn')?.click();
+    return;
+  }
+
+  if (isEditingText || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = String(event.key || '').toLowerCase();
+
+  if (key === 'c' || key === 'x') {
+    const handled = lumenCopySelectedEffects(key === 'x');
+    if (handled) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    return;
+  }
+  if (key === 'v' && lumenEffectClipboard.length) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    lumenPasteEffectsAtPlayhead();
+  }
+}, true);
+
 })();
 
 </script></body></html>
