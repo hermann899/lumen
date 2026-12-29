@@ -107,7 +107,8 @@ const surfaceNames=['Matt','Soft-Touch','Seidenmatt','Hochglanz','Metallic','Met
 function normalizeLayer(raw){if(!raw||typeof raw!=='object')return null;const allowed=['text','image','shape','line','frame','fill','pattern'];if(!allowed.includes(raw.type))return null;const layer={...raw};layer.id=String(raw.id||crypto.randomUUID?.()||Date.now()+Math.random()).slice(0,100);layer.name=String(raw.name||raw.type).slice(0,100);layer.x=safeNum(raw.x,.5,0,1);layer.y=safeNum(raw.y,.5,0,1);layer.scale=safeNum(raw.scale,1,.08,4);layer.rotation=safeNum(raw.rotation,0,-3600,3600);layer.opacity=safeNum(raw.opacity,1,0,1);layer.color=safeHex(raw.color,'#d9bd7a');layer.visible=raw.visible!==false;layer.locked=!!raw.locked;if(raw.type==='text'){layer.text=String(raw.text||'Neuer Text').slice(0,1200);layer.font=['Georgia, serif','Arial, sans-serif','Verdana, sans-serif','Courier New, monospace','Times New Roman, serif'].includes(raw.font)?raw.font:'Georgia, serif';layer.weight=safeNum(raw.weight,600,300,900);layer.fontSize=safeNum(raw.fontSize,54,8,220);layer.letterSpacing=safeNum(raw.letterSpacing,0,-4,30);layer.lineHeight=safeNum(raw.lineHeight,1.15,.6,2.5);layer.align=['left','center','right'].includes(raw.align)?raw.align:'center'}if(raw.type==='image'&&(!new RegExp('^data:image/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$','i').test(raw.dataURL||'')||(raw.dataURL||'').length>5500000))return null;return layer}
 function normalizeFireworkSound(value){
  const legacy={burst:'bang_middle',willow:'huge_bang',crackle:'crackling',whistle:'bang_small',sparkle:'bang_small'};
- const allowed=['auto','crackling','bang_large','bang_small','bang_middle','huge_bang','none'];
+ const allowed=['auto','crackling','bang_large','bang_small','bang_middle','huge_bang','huge bang','none'];
+ if(value==='huge bang')return 'huge_bang';
  if(allowed.includes(value))return value;
  return legacy[value]||'auto';
 }
@@ -298,7 +299,8 @@ const FIREWORK_SOUND_CLIPS={
  bang_large:{start:1.08,duration:1.13,label:'Großer Knall'},
  bang_small:{start:2.21,duration:1.03,label:'Kleiner Knall'},
  bang_middle:{start:3.24,duration:0.56,label:'Mittlerer Knall'},
- huge_bang:{start:4.20,duration:1.44,label:'Riesiger Knall'}
+ huge_bang:{start:4.20,duration:1.44,label:'Riesiger Knall'},
+ 'huge bang':{start:4.20,duration:1.44,label:'Riesiger Knall'}
 };
 let fireworkAtlasPromise=null,fireworkAtlasBuffer=null,fireworkPreviewSource=null;
 function inferredCaliber(clip){
@@ -349,37 +351,6 @@ async function previewFireworkAtlasSound(clip){
   fireworkPreviewSource=source;source.start(0,segment.start,segment.duration);
   toast('Soundtest: '+segment.label);
  }catch(error){console.warn('Lumen Studio sound atlas preview failed',error);toast('Soundatlas nicht verfügbar: '+error.message)}
-}
-function scheduleFireworkTimelineAhead(buffer,fromTime=state.playhead){
- if(!buffer||!state.playing)return 0;
- const ctx=ensureAudioContext(),startAtBase=ctx.currentTime+.06;
- let scheduled=0;
- for(const clip of state.clips){
-  if(clip.sound==='none'||!isTrackAudible(clip,'effect'))continue;
-  const soundId=clip.sound==='auto'?resolveFireworkAtlasSound(clip):clip.sound;
-  const segment=FIREWORK_SOUND_CLIPS[soundId];
-  if(!segment)continue;
-  const onset=clip.start+.48,age=fromTime-onset;
-  if(age>=segment.duration)continue;
-  const key='fx:'+clip.id;
-  if(audioLive.has(key))continue;
-  const offset=Math.max(0,age),remaining=segment.duration-offset;
-  if(remaining<.02)continue;
-  const track=getTrackFor(clip,'effect');
-  const volume=(clip.soundVolume??.24)*(track?.volume??1)*state.masterVolume;
-  if(volume<=.0001)continue;
-  const source=ctx.createBufferSource(),gain=ctx.createGain();
-  source.buffer=buffer;
-  gain.gain.setValueAtTime(volume,startAtBase+Math.max(0,-age));
-  source.connect(gain);gain.connect(audioMaster);
-  if(audioDestination)gain.connect(audioDestination);
-  const entry={source,gain,preScheduled:true,onset,end:onset+segment.duration};
-  audioLive.set(key,entry);
-  source.onended=()=>{if(audioLive.get(key)===entry)audioLive.delete(key);source.disconnect();gain.disconnect()};
-  try{source.start(startAtBase+Math.max(0,-age),segment.start+offset,remaining);scheduled++}
-  catch(error){audioLive.delete(key);source.disconnect();gain.disconnect();console.warn('Lumen Studio could not schedule firework audio',error)}
- }
- return scheduled;
 }
 function updateFireworkSoundHint(clip){
  const hint=$('#fireworkSoundHint');if(!hint)return;
@@ -573,38 +544,53 @@ const lumenBaseAddClip=addClip;addClip=function(type){lumenBaseAddClip(type);con
 function renderAudioInspector(i){const c=state.audioClips.find(x=>String(x.id)===String(state.selectedAudio));if(!c){i.innerHTML='<div class="heading">Audio</div><div class="description">Web Audio · Import, Spurpegel und Cliplautstärke laufen über dieselbe Timeline-Uhr.</div><div class="field"><label>Masterlautstärke</label><input type="range" min="0" max="1" step=".01" value="'+state.masterVolume+'" id="masterVolumeInspector"></div><div class="render-note">MP3, WAV, OGG, M4A und AAC werden abhängig von Browserdecoder und Web Audio unterstützt. Medien bleiben im lokalen Projekt gespeichert.</div>';$('#masterVolumeInspector').oninput=e=>{state.masterVolume=+e.target.value;if(audioMaster)audioMaster.gain.value=state.masterVolume;changed(false)};return}const options=state.tracks.filter(t=>t.kind==='audio').map(t=>'<option value="'+esc(t.id)+'" '+(c.trackId===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('');i.innerHTML='<div class="heading">'+esc(c.name)+'</div><div class="description">'+(c.source==='synth'?'Synthetischer Soundeffekt':'Importierte Audiodatei')+' · '+fmt(c.duration)+' s</div><div class="field"><label>Cliplautstärke</label><input id="audioVolume" type="range" min="0" max="1" step=".01" value="'+c.volume+'"></div><div class="field"><label>Panorama</label><input id="audioPan" type="range" min="-1" max="1" step=".01" value="'+c.pan+'"></div><div class="two"><div class="field"><label>Fade-in · s</label><input id="audioFadeIn" type="number" min="0" max="30" step=".1" value="'+c.fadeIn+'"></div><div class="field"><label>Fade-out · s</label><input id="audioFadeOut" type="number" min="0" max="30" step=".1" value="'+c.fadeOut+'"></div></div><div class="field"><label>Timeline-Spur</label><select id="audioTrack">'+options+'</select></div><label class="export-check"><input id="audioClipMute" type="checkbox" '+(c.muted?'checked':'')+'> Clip stummschalten</label><div class="two"><div class="field"><label>Start · s</label><input id="audioStart" type="number" min="0" max="240" step=".01" value="'+c.start+'"></div><div class="field"><label>Dauer · s</label><input id="audioDuration" type="number" min=".1" max="240" step=".01" value="'+c.duration+'"></div></div><button class="chip" id="audioDelete">Audioclip löschen</button>';$('#audioVolume').oninput=e=>{c.volume=+e.target.value;changed(false)};$('#audioPan').oninput=e=>{c.pan=+e.target.value;changed(false)};$('#audioFadeIn').onchange=e=>{c.fadeIn=Math.max(0,+e.target.value||0);changed(false)};$('#audioFadeOut').onchange=e=>{c.fadeOut=Math.max(0,+e.target.value||0);changed(false)};$('#audioTrack').onchange=e=>{const tr=state.tracks.find(t=>t.id===e.target.value&&t.kind==='audio');if(tr)setTrackLegacy(c,'audio',tr);changed(false)};$('#audioClipMute').onchange=e=>{c.muted=e.target.checked;changed(false)};$('#audioStart').onchange=e=>{c.start=Math.max(0,Math.min(240,+e.target.value||0));changed(false)};$('#audioDuration').onchange=e=>{c.duration=Math.max(.1,Math.min(240,+e.target.value||.1));changed(false)};$('#audioDelete').onclick=()=>{state.audioClips=state.audioClips.filter(x=>x.id!==c.id);state.selectedAudio=null;state.timelineSelection=[];changed(false)}}
 function syncTimelineAudio(){
  if(!state.playing){if(audioLive.size)stopTimelineAudio();return}
- audioWanted.clear();const lookahead=.14;
+ audioWanted.clear();
+ const lookahead=.14;
+ // Normale Audio-Clips
  for(const c of state.audioClips){
   if(!isTrackAudible(c,'audio'))continue;
   const track=getTrackFor(c,'audio'),age=state.playhead-c.start;
-  if(age<Math.min(c.duration,60)&&age<=lookahead){
+  if(age<=lookahead&&age> -Math.min(c.duration,60)){
    const key='audio:'+c.id;audioWanted.add(key);
    scheduleTimelineAudio(key,{...c,volume:c.volume*(track?.volume??1)},age);
   }
  }
+ // Feuerwerk-Sounds: erst kurz vor dem tatsächlichen Auslösezeitpunkt planen.
+ // Der Atlas ist beim Start der Show bereits geladen; die Audioquelle erhält
+ // dadurch einen kleinen, präzisen Vorlauf statt aller Sounds auf einmal.
  for(const c of state.clips){
   if(c.sound==='none'||!isTrackAudible(c,'effect'))continue;
   const soundId=c.sound==='auto'?resolveFireworkAtlasSound(c):c.sound;
-  const segment=FIREWORK_SOUND_CLIPS[soundId];if(!segment)continue;
-  const age=state.playhead-(c.start+.48);
-  const key='fx:'+c.id,existing=audioLive.get(key);
-  if(existing?.preScheduled&&age<segment.duration){
+  const segment=FIREWORK_SOUND_CLIPS[soundId];
+  if(!segment)continue;
+  const onset=c.start+.48;
+  const age=state.playhead-onset;
+  if(age<=lookahead&&age> -segment.duration){
+   const key='fx:'+c.id;
    audioWanted.add(key);
-  }else if(fireworkAtlasBuffer&&age<=lookahead&&age>-segment.duration){
-   const track=getTrackFor(c,'effect');audioWanted.add(key);
+   const track=getTrackFor(c,'effect');
    scheduleTimelineAudio(key,{...c,soundVolume:(c.soundVolume??.24)*(track?.volume??1)},age,soundId);
   }
  }
- for(const [key,entry]of audioLive)if(!audioWanted.has(key)&&entry?.source){try{entry.source.stop()}catch{}audioLive.delete(key)}
+ // Quellen beenden, sobald ihr Clip nicht mehr aktiv beziehungsweise hörbar ist.
+ for(const [key,entry]of audioLive){
+  if(!audioWanted.has(key)&&entry?.source){
+   try{entry.source.stop()}catch{}
+   try{entry.source.disconnect()}catch{}
+   try{entry.gain?.disconnect()}catch{}
+   audioLive.delete(key);
+  }
+ }
 }
 function ensureAudioContext(){if(!audioContext){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error('Web Audio API ist in diesem Browser nicht verfügbar.');audioContext=new Ctx();audioMaster=audioContext.createGain();audioMaster.gain.value=state.masterVolume;audioMaster.connect(audioContext.destination)}return audioContext}
 async function startLumenPlayback(){
  let startTime=state.playhead>=timelineEnd()?0:state.playhead;
  let ctx;
  try{
+  // Wichtig: Context unmittelbar aus der echten Benutzeraktion aktivieren.
   ctx=ensureAudioContext();
   if(ctx.state!=='running')await ctx.resume();
-  if(ctx.state!=='running')throw new Error('Der Browser hält Audio an. Tippe erneut auf Wiedergabe, um Audio freizugeben.');
+  if(ctx.state!=='running')throw new Error('Der Browser hat die Audiowiedergabe blockiert.');
  }catch(error){
   state.playing=false;clockRunning=false;$('#playBtn').textContent='▶';
   toast('Audio konnte nicht gestartet werden: '+error.message);
@@ -612,24 +598,36 @@ async function startLumenPlayback(){
   return;
  }
  const hasAudibleFireworks=state.clips.some(c=>c.sound!=='none'&&isTrackAudible(c,'effect'));
- let atlasBuffer=null,atlasError=null;
  if(hasAudibleFireworks){
-  toast('Feuerwerk-Sounds werden geladen …');
-  try{atlasBuffer=await loadFireworkSoundAtlas()}catch(error){atlasError=error}
+  try{
+   toast('Feuerwerk-Sounds werden geladen …');
+   await loadFireworkSoundAtlas();
+  }catch(error){
+   console.error('Lumen Studio sound atlas load failed',error);
+   toast('Feuerwerk-Soundatlas nicht geladen: '+error.message);
+  }
  }
- if(state.playhead>=timelineEnd())startTime=0;
- else startTime=state.playhead;
- previewType=null;state.playing=true;
- clockAnchorTimeline=startTime;clockAnchorWall=performance.now();clockRunning=true;
+ // Nach dem asynchronen Laden erneut prüfen, da Browser AudioContext
+ // während längerer Lade-/Dekodiervorgänge suspendieren können.
+ try{
+  if(ctx.state!=='running')await ctx.resume();
+ }catch(error){console.warn('AudioContext resume after atlas load failed',error)}
+ if(ctx.state!=='running'){
+  state.playing=false;clockRunning=false;$('#playBtn').textContent='▶';
+  toast('Audio ist weiterhin pausiert. Bitte erneut auf Wiedergabe drücken.');
+  return;
+ }
+ startTime=state.playhead>=timelineEnd()?0:state.playhead;
+ previewType=null;
+ state.playing=true;
+ clockAnchorTimeline=startTime;
+ clockAnchorWall=performance.now();
+ clockRunning=true;
+ audioLastSchedule=0;
  $('#playBtn').textContent='Ⅱ';
- if(atlasBuffer){
-  try{scheduleFireworkTimelineAhead(atlasBuffer,startTime)}
-  catch(error){console.warn('Lumen Studio firework timeline scheduling failed',error);toast('Feuerwerk-Sounds konnten nicht geplant werden: '+error.message)}
- }else if(atlasError){
-  console.warn('Lumen Studio sound atlas preload failed',atlasError);
-  toast('Feuerwerk-Sounds nicht geladen: '+atlasError.message);
- }
- syncBillboardVideo();invalidateRender();
+ syncTimelineAudio();
+ syncBillboardVideo();
+ invalidateRender();
 }
 $('#playBtn').onclick=()=>{if(state.playing){state.playing=false;clockRunning=false;stopTimelineAudio();$('#playBtn').textContent='▶';invalidateRender()}else void startLumenPlayback()};
 const lumenBaseBuildOfflineAudioMix=buildOfflineAudioMix;
