@@ -116,7 +116,7 @@ body.export-busy #cancelVideoRender{pointer-events:auto;opacity:1}
 let THREE=null,OrbitControls=null,RoundedBoxGeometry=null,RoomEnvironment=null,threeImportFailure=null;
 try{const modules=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/geometries/RoundedBoxGeometry.js'),import('three/addons/environments/RoomEnvironment.js')]);THREE=modules[0];OrbitControls=modules[1].OrbitControls;RoundedBoxGeometry=modules[2].RoundedBoxGeometry;RoomEnvironment=modules[3].RoomEnvironment}catch(error){threeImportFailure=error}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const effectDefinitions=[['Peony','Runde, dichte Blüte','Blüten','#7dd5ff'],['Chrysanthemum','Dichte Lichtspuren','Blüten','#e9c16e'],['Willow','Lange, fallende Schweife','Gold','#d6ae65'],['Brocade','Dichte goldene Bögen','Gold','#efc56e'],['Palm','Breiter Lichtfächer','Formen','#ffc96e'],['Ring','Geometrischer Ring','Formen','#83d5dc'],['Crossette','Verzweigte Lichtpunkte','Formen','#f6a875'],['Falling Leaves','Schwebende Lichtblätter','Bewegung','#e6b879'],['Crackling','Unregelmäßiges Funkeln','Texturen','#ffd28b'],['Glitter','Feines Glitzern','Texturen','#c5dcff'],['Strobe','Rhythmische Lichtimpulse','Texturen','#f5efff'],['Comet','Einzelner Schweif','Bewegung','#70d7cf'],['Farbwechsel','Animierter Farbverlauf','Farbe','#d78bc5'],['Multicolor','Mehrfarbige Mischung','Farbe','#91a3f4'],['Aurora','Sanfte Lichtfächer','Farbe','#70c6bd'],['Goldregen','Warme Lichtpunkte','Gold','#e6b759'],['Opal','Mehrfarbige Bögen','Farbe','#9c9dea'],['Koralle','Leuchtende Bögen','Farbe','#e9856f'],['Sternbild','Feine Lichtpunkte','Texturen','#f2ddd0'],['Frost','Kühle Lichtspuren','Bewegung','#8cc8ef'],['Prisma','Farbige Lichtwolken','Farbe','#d78bc5'],['Glut','Warme Lichtspuren','Gold','#f27c54'],['Dahlia','Wenige, große Lichtsterne','Blüten','#f3b26e'],['Pistil','Innerer Sternkern','Blüten','#f7e3a8'],['Multicolor Peony','Mehrfarbige Blütenschichten','Blüten','#b6a0ff'],['Double Peony','Zwei getrennte Farbringe','Blüten','#e58dc0'],['Kamuro','Dichte, lange Goldschweife','Gold','#efcb7a'],['Brocade Crown','Breite goldene Lichtkrone','Gold','#f3d37e'],['Coconut','Große aufstrebende Lichtäste','Gold','#eac27a'],['Horsetail','Schwere, fallende Lichtfahnen','Gold','#dbb376'],['Waterfall','Mehrere lange Fallbahnen','Gold','#e7d19c'],['Golden Rain','Goldene, fallende Sterne','Gold','#efc15f'],['Silver Rain','Silberne, fallende Sterne','Gold','#d9e3eb'],['Doppelring','Zwei klar getrennte Ringe','Formen','#7ad8e1'],['Herz','Parametrische Herzform','Formen','#fa8b9b'],['Saturn','Ring mit hellem Zentrum','Formen','#e8c879'],['Spirale','Aufgerollte Lichtspirale','Formen','#88d8cf'],['V-Form','Symmetrische V-Fächer','Formen','#e9b9ff'],['Mehrfachring','Mehrere konzentrische Ringe','Formen','#88c9ec'],['Kreuz','Symmetrische Kreuzform','Formen','#f3d47a'],['Sternform','Fünfzackige Sternform','Formen','#ffe1a0'],['Fächer','Breit aufgefächerte Lichtäste','Formen','#f5b475'],['Ellipse','Elliptische Ausbreitung','Formen','#96d6df'],['Mehrfach-Crossette','Mehrfach verzweigte Sterne','Verzweigt','#f5a46f'],['Dragon Eggs','Größere Funken mit Mikroblitzen','Texturen','#ffd17a'],['Flying Fish','Unruhige, versetzte Lichtpunkte','Bewegung','#80d7c6'],['Pearls','Einzelne helle Perlen','Bewegung','#d6efff'],['Spinner','Rotierende Lichtfächer','Bewegung','#ef9cdb'],['Whistle','Visuelle Aufstiegsspur','Bewegung','#a2d9ed']];
+const effectDefinitions=[['Peony','Runde, dichte Blüte','Blüten','#7dd5ff'],['Chrysanthemum','Dichte Lichtspuren','Blüten','#e9c16e'],['Willow','Lange, fallende Schweife','Gold','#d6ae65'],['Brocade','Dichte goldene Bögen','Gold','#efc56e'],['Palm','Breiter Lichtfächer','Formen','#ffc96e'],['Ring','Geometrischer Ring','Formen','#83d5dc'],['Crossette','Verzweigte Lichtpunkte','Formen','#f6a875'],['Falling Leaves','Schwebende Lichtblätter','Bewegung','#e6b879'],['Crackling','Unregelmäßiges Funkeln','Texturen','#ffd28b'],['Glitter','Feines Glitzern','Texturen','#c5dcff'],['Strobe','Rhythmische Lichtimpulse','Texturen','#f5efff'],['Comet','Einzelner Schweif','Bewegung','#70d7cf'],['Farbwechsel','Animierter Farbverlauf','Farbe','#d78bc5'],['Multicolor','Mehrfarbige Mischung','Farbe','#91a3f4'],['Aurora','Sanfte Lichtfächer','Farbe','#70c6bd'],['Goldregen','Warme Lichtpunkte','Gold','#e6b759'],['Opal','Mehrfarbige Bögen','Farbe','#9c9dea'],['Koralle','Leuchtende Bögen','Farbe','#e9856f'],['Sternbild','Feine Lichtpunkte','Texturen','#f2ddd0'],['Frost','Kühle Lichtspuren','Bewegung','#8cc8ef'],['Prisma','Farbige Lichtwolken','Farbe','#d78bc5'],['Glut','Warme Lichtspuren','Gold','#f27c54'],['Dahlia','Wenige, große Lichtsterne','Blüten','#f3b26e'],['Pistil','Innerer Sternkern','Blüten','#f7e3a8'],['Multicolor Peony','Mehrfarbige Blütenschichten','Blüten','#b6a0ff'],['Double Peony','Zwei getrennte Farbringe','Blüten','#e58dc0'],['Kamuro','Dichte, lange Goldschweife','Gold','#efcb7a'],['Brocade Crown','Breite goldene Lichtkrone','Gold','#f3d37e'],['Coconut','Große aufstrebende Lichtäste','Gold','#eac27a'],['Horsetail','Schwere, fallende Lichtfahnen','Gold','#dbb376'],['Waterfall','Mehrere lange Fallbahnen','Gold','#e7d19c'],['Golden Rain','Goldene, fallende Sterne','Gold','#efc15f'],['Silver Rain','Silberne, fallende Sterne','Gold','#d9e3eb'],['Doppelring','Zwei klar getrennte Ringe','Formen','#7ad8e1'],['Herz','Parametrische Herzform','Formen','#fa8b9b'],['Saturn','Ring mit hellem Zentrum','Formen','#e8c879'],['Spirale','Aufgerollte Lichtspirale','Formen','#88d8cf'],['V-Form','Symmetrische V-Fächer','Formen','#e9b9ff'],['Mehrfachring','Mehrere konzentrische Ringe','Formen','#88c9ec'],['Kreuz','Symmetrische Kreuzform','Formen','#f3d47a'],['Sternform','Fünfzackige Sternform','Formen','#ffe1a0'],['Fächer','Breit aufgefächerte Lichtäste','Formen','#f5b475'],['Ellipse','Elliptische Ausbreitung','Formen','#96d6df'],['Mehrfach-Crossette','Mehrfach verzweigte Sterne','Verzweigt','#f5a46f'],['Dragon Eggs','Größere Funken mit Mikroblitzen','Texturen','#ffd17a'],['Flying Fish','Unruhige, versetzte Lichtpunkte','Bewegung','#80d7c6'],['Pearls','Einzelne helle Perlen','Bewegung','#d6efff'],['Spinner','Gebogene Lichtfächer','Bewegung','#ef9cdb'],['Whistle','Visuelle Aufstiegsspur','Bewegung','#a2d9ed']];
 const templates=effectDefinitions.map(([name,description])=>[name,description,name]);
 const colors=Object.fromEntries(effectDefinitions.map(([name,, ,color])=>[name,color]));
 const effectTypeCode=Object.fromEntries(effectDefinitions.map(([name],index)=>[name,index]));
@@ -1846,22 +1846,22 @@ const effectProfiles={
   'Palm':{shape:'palm',motion:'fan',density:.65,trails:7,life:1.8,drag:.085,fall:.34,size:1.2,arms:9},
   'Ring':{shape:'ring',motion:'burst',density:.75,trails:4,life:1.48,drag:.10,fall:.18,size:.86},
   'Crossette':{shape:'crossette',motion:'branch',density:.85,trails:4,life:1.72,drag:.12,fall:.27,delay:.72,branches:4,size:.76},
-  'Falling Leaves':{shape:'leaves',motion:'float',density:.42,trails:3,life:2.5,drag:.32,fall:.53,size:1.18},
-  'Crackling':{shape:'crackle',motion:'crackle',density:1.05,trails:3,life:1.85,drag:.16,fall:.31,delay:.48,size:.52},
-  'Glitter':{shape:'glitter',motion:'glitter',density:1.35,trails:2,life:2.2,drag:.32,fall:.21,size:.39},
+  'Falling Leaves':{shape:'leaves',motion:'leaves',density:.58,trails:3,life:2.35,drag:.48,fall:.7,size:1.08},
+  'Crackling':{shape:'crackle',motion:'crackle',density:1.28,trails:4,life:1.75,drag:.13,fall:.36,delay:.12,size:.6},
+  'Glitter':{shape:'glitter',motion:'glitter',density:1.12,trails:2,life:2.05,drag:.52,fall:.08,size:.4},
   'Strobe':{shape:'strobe',motion:'strobe',density:.78,trails:4,life:2.1,drag:.08,fall:.24,pulse:1,size:.92},
-  'Comet':{shape:'comet',motion:'comet',density:.1,trails:12,life:2.25,drag:.035,fall:.05,size:1.8},
+  'Comet':{shape:'comet',motion:'comet',density:.1,trails:12,life:2,drag:.035,fall:.05,size:1.8},
   'Farbwechsel':{shape:'colorwave',motion:'colorwave',density:.92,trails:5,life:1.8,drag:.1,fall:.28,colorMode:'time',size:.82},
-  'Multicolor':{shape:'clusters',motion:'burst',density:1,trails:5,life:1.6,drag:.12,fall:.3,colorMode:'groups',size:.88},
-  'Aurora':{shape:'aurora',motion:'aurora',density:.82,trails:5,life:2.45,drag:.12,fall:.08,arms:7,size:.92},
-  'Goldregen':{shape:'rain',motion:'rain',density:1.08,trails:5,life:2.35,drag:.22,fall:.82,size:.54},
-  'Opal':{shape:'opal',motion:'aurora',density:.9,trails:5,life:1.9,drag:.1,fall:.2,colorMode:'groups',size:.86},
-  'Koralle':{shape:'coral',motion:'branch',density:1.02,trails:4,life:2.05,drag:.09,fall:.22,branches:6,size:.61},
-  'Sternbild':{shape:'constellation',motion:'float',density:.5,trails:2,life:2.15,drag:.18,fall:.15,size:.75},
+  'Multicolor':{shape:'clusters',motion:'burst',density:1.08,trails:4,life:1.6,drag:.12,fall:.3,colorMode:'groups',size:.88},
+  'Aurora':{shape:'aurora',motion:'aurora',density:.82,trails:5,life:1.75,drag:.12,fall:.08,arms:7,size:.92},
+  'Goldregen':{shape:'rain',motion:'rain',density:1.08,trails:5,life:2.35,drag:.2,fall:.9,size:.54},
+  'Opal':{shape:'opal',motion:'opal',density:.9,trails:5,life:2.35,drag:.1,fall:.2,colorMode:'groups',size:.86},
+  'Koralle':{shape:'coral',motion:'coral',density:1.02,trails:4,life:2.35,drag:.09,fall:.22,branches:6,size:.61},
+  'Sternbild':{shape:'constellation',motion:'constellation',density:.5,trails:2,life:2.15,drag:.26,fall:.2,size:.75},
   'Frost':{shape:'frost',motion:'burst',density:.95,trails:5,life:1.75,drag:.09,fall:.18,branches:6,size:.57},
   'Prisma':{shape:'prism',motion:'burst',density:.88,trails:4,life:1.8,drag:.1,fall:.24,colorMode:'sectors',size:.92},
   'Glut':{shape:'ember',motion:'rain',density:.82,trails:3,life:2.1,drag:.28,fall:.68,size:.7},
-  'Dahlia':{shape:'dahlia',motion:'burst',density:.62,trails:5,life:1.62,drag:.09,fall:.25,size:1.55},
+  'Dahlia':{shape:'dahlia',motion:'burst',density:.82,trails:5,life:1.85,drag:.055,fall:.2,size:1.12},
   'Pistil':{shape:'pistil',motion:'burst',density:1.06,trails:5,life:1.68,drag:.09,fall:.25,layers:2,size:1.02},
   'Multicolor Peony':{shape:'layered',motion:'burst',density:1.06,trails:5,life:1.68,drag:.085,fall:.24,layers:3,colorMode:'layers',size:.9},
   'Double Peony':{shape:'double',motion:'burst',density:.95,trails:5,life:1.75,drag:.08,fall:.25,layers:2,size:.92},
@@ -1869,28 +1869,28 @@ const effectProfiles={
   'Brocade Crown':{shape:'crown',motion:'willow',density:1.08,trails:10,life:2.45,drag:.055,fall:.68,arms:16,size:.76},
   'Coconut':{shape:'coconut',motion:'fan',density:.66,trails:7,life:2.15,drag:.065,fall:.3,arms:8,branches:5,size:1.28},
   'Horsetail':{shape:'horsetail',motion:'willow',density:.68,trails:8,life:2.7,drag:.11,fall:1.08,arms:7,size:.78},
-  'Waterfall':{shape:'waterfall',motion:'waterfall',density:1.08,trails:7,life:2.8,drag:.17,fall:.76,arms:13,size:.48},
-  'Golden Rain':{shape:'rain',motion:'rain',density:1.28,trails:4,life:2.5,drag:.25,fall:.88,size:.51},
-  'Silver Rain':{shape:'silverrain',motion:'rain',density:1.48,trails:3,life:2.2,drag:.31,fall:.73,size:.34},
+  'Waterfall':{shape:'waterfall',motion:'waterfall',density:1.08,trails:7,life:2.55,drag:.17,fall:.92,arms:13,size:.48},
+  'Golden Rain':{shape:'rain',motion:'rain',density:1.28,trails:4,life:2.5,drag:.23,fall:.96,size:.51},
+  'Silver Rain':{shape:'silverrain',motion:'rain',density:1.48,trails:3,life:2.2,drag:.28,fall:.86,size:.34},
   'Doppelring':{shape:'doubleRing',motion:'burst',density:.82,trails:4,life:1.5,drag:.1,fall:.17,layers:2,size:.82},
   'Herz':{shape:'heart',motion:'burst',density:.84,trails:3,life:1.6,drag:.1,fall:.22,size:.86},
   'Saturn':{shape:'saturn',motion:'spinner',density:.88,trails:4,life:1.7,drag:.1,fall:.2,size:.84},
   'Spirale':{shape:'spiral',motion:'spinner',density:.82,trails:3,life:1.8,drag:.075,fall:.18,size:.84},
   'V-Form':{shape:'v',motion:'fan',density:.72,trails:4,life:1.58,drag:.09,fall:.21,arms:2,size:.9},
   'Mehrfachring':{shape:'tripleRing',motion:'burst',density:.96,trails:3,life:1.52,drag:.1,fall:.18,layers:3,size:.73},
-  'Kreuz':{shape:'cross',motion:'burst',density:.76,trails:4,life:1.5,drag:.1,fall:.18,arms:4,size:.9},
-  'Sternform':{shape:'star',motion:'burst',density:.9,trails:4,life:1.52,drag:.1,fall:.19,arms:5,size:.86},
+  'Kreuz':{shape:'cross',motion:'irregular',density:.76,trails:4,life:1.5,drag:.1,fall:.18,arms:4,size:.9},
+  'Sternform':{shape:'star',motion:'irregular',density:.9,trails:4,life:1.52,drag:.1,fall:.19,arms:5,size:.86},
   'Fächer':{shape:'fan',motion:'fan',density:1.03,trails:5,life:1.62,drag:.09,fall:.22,arms:11,size:.73},
   'Ellipse':{shape:'ellipse',motion:'burst',density:.82,trails:4,life:1.58,drag:.1,fall:.2,size:.9},
-  'Mehrfach-Crossette':{shape:'multiCrossette',motion:'branch',density:1,trails:3,life:2.05,drag:.13,fall:.24,delay:.56,branches:5,size:.72},
-  'Dragon Eggs':{shape:'dragon',motion:'crackle',density:.7,trails:3,life:1.9,drag:.17,fall:.3,delay:.42,size:1.15},
+  'Mehrfach-Crossette':{shape:'multiCrossette',motion:'branch',density:1,trails:3,life:2.05,drag:.13,fall:.24,delay:0,branches:5,size:.72},
+  'Dragon Eggs':{shape:'dragon',motion:'crackle',density:.7,trails:3,life:1.9,drag:.17,fall:.3,delay:0,size:1.15},
   'Flying Fish':{shape:'fish',motion:'float',density:.54,trails:3,life:1.75,drag:.2,fall:.32,arms:8,size:.85},
-  'Pearls':{shape:'pearls',motion:'float',density:.12,trails:4,life:2.05,drag:.14,fall:.28,size:1.5},
-  'Spinner':{shape:'spinner',motion:'spinner',density:.48,trails:4,life:2.05,drag:.075,fall:.16,arms:5,size:.76},
+  'Pearls':{shape:'pearls',motion:'pearls',density:.12,trails:4,life:2.25,drag:.14,fall:.86,size:1.36},
+  'Spinner':{shape:'spinner',motion:'burst',density:.48,trails:4,life:2.05,drag:.075,fall:.16,arms:5,size:.76},
   'Whistle':{shape:'whistle',motion:'comet',density:.08,trails:10,life:1.65,drag:.055,fall:.03,size:1.22}
 };
-const effectMotionCodes={burst:0,willow:1,rain:2,fan:3,branch:4,float:5,waterfall:6,comet:7,spinner:8,aurora:9,crackle:10,glitter:11,strobe:12,colorwave:13};
-const effectAliases={'Heart':'Herz','Multi Crossette':'Mehrfach-Crossette','Mehrfach Crossette':'Mehrfach-Crossette'};
+const effectMotionCodes={burst:0,willow:1,rain:2,fan:3,branch:4,float:5,waterfall:6,comet:7,spinner:8,aurora:9,crackle:10,glitter:11,strobe:12,colorwave:13,leaves:14,constellation:15,pearls:16,coral:17,opal:18,irregular:19};
+const effectAliases={'Heart':'Herz','Multi Crossette':'Mehrfach-Crossette','Mehrfach Crossette':'Mehrfach-Crossette','Mehrfach-Rosette':'Mehrfach-Crossette'};
 function resolveEffectName(name){const key=String(name||'');const canonical=effectAliases[key]||key;return effectProfiles[canonical]?canonical:'Peony'}
 function effectProfile(type){return effectProfiles[resolveEffectName(type)]}
 function shaderKind(type){return effectMotionCodes[effectProfile(type).motion]??0}
@@ -1910,7 +1910,7 @@ function buildEffectGeometry(clip,budgetScale=1){
     switch(p.shape){
       case 'peony': d=unit(); break;
       case 'chrysanthemum': d=unit();v=.86+rand()*.28;lifeMul=1.18;st=.18+rand()*.18;break;
-      case 'dahlia': d=unit();v=.76+rand()*.27;sizeMul*=1.32;lifeMul=.94;st=.8+rand()*.2;break;
+      case 'dahlia': d=unit();v=.96+rand()*.13;sizeMul*=1.08;lifeMul=1.04;st=.8+rand()*.2;break;
       case 'pistil': d=unit();v=layer===0?.34+rand()*.12:1.05+rand()*.13;colorV=layer===0?.82:rand()*.18;sizeMul*=layer===0?1.12:.9;break;
       case 'layered': d=unit();v=[.68,.88,1.08][layer];colorV=layer/2;break;
       case 'double': d=unit();v=layer===0?.72:1.13;colorV=layer;break;
@@ -1920,34 +1920,34 @@ function buildEffectGeometry(clip,budgetScale=1){
       case 'saturn': {const ring=i%5!==0;if(ring)d=norm([Math.cos(a),Math.sin(a)*.96,(rand()-.5)*.035]);else{d=unit();v=.35+rand()*.12;sizeMul*=1.18}break}
       case 'heart': {const t=a,x=16*Math.pow(Math.sin(t),3)/18,y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/18;d=norm([x,y,(rand()-.5)*.055]);v=Math.hypot(x,y);break}
       case 'spiral': {const t=rand()*Math.PI*5.2,rad=.18+.78*(t/(Math.PI*5.2));d=norm([Math.cos(t)*rad,Math.sin(t)*rad,(rand()-.5)*.045]);v=.16+rad*.96;break}
-      case 'star': {const seg=i%10,t=(seg/10)*Math.PI*2-Math.PI/2,rad=seg%2===0?1:.43;d=norm([Math.cos(t)*rad,Math.sin(t)*rad,(rand()-.5)*.05]);v=rad;break}
-      case 'cross': {const arm=i%4,side=(Math.floor(i/4)%2)*2-1;d=arm===0?[side,0,(rand()-.5)*.06]:arm===1?[-side,0,(rand()-.5)*.06]:arm===2?[0,side,(rand()-.5)*.06]:[0,-side,(rand()-.5)*.06];break}
-      case 'v': {const side=i%2?1:-1,t=.23+rand()*.83;d=norm([side*Math.sin(t),Math.cos(t),(rand()-.5)*.09]);break}
-      case 'ellipse': {d=norm([Math.cos(a),Math.sin(a)*.38,Math.sin(a)*.26+(rand()-.5)*.03]);break}
-      case 'fan': {const arms=p.arms||9,arm=i%arms,t=((i%arms)/(arms-1||1)-.5)*1.95+(rand()-.5)*.12;d=norm([Math.sin(t),Math.cos(t)*(.68+rand()*.32),(rand()-.5)*.22]);v=.83+rand()*.22;break}
+      case 'star': {const seg=i%10,t=(seg/10)*Math.PI*2-Math.PI/2+(rand()-.5)*.055,rad=seg%2===0?1:.43;d=norm([Math.cos(t)*rad,Math.sin(t)*rad,(rand()-.5)*.1]);v=.88+rand()*.2;delayV=(seg%5)*.018+rand()*.035;break}
+      case 'cross': {const arm=i%4,side=(Math.floor(i/4)%2)*2-1,j=(rand()-.5)*.1;d=arm===0?norm([side,j,(rand()-.5)*.1]):arm===1?norm([-side,j,(rand()-.5)*.1]):arm===2?norm([j,side,(rand()-.5)*.1]):norm([j,-side,(rand()-.5)*.1]);v=.87+rand()*.23;delayV=arm*.022+rand()*.05;break}
+      case 'v': {const side=i%2?1:-1,t=.23+rand()*.83;d=norm([side*Math.sin(t),Math.cos(t),(rand()-.5)*.045]);v=.98+rand()*.04;delayV=rand()*.012;sp=0;break}
+      case 'ellipse': {d=norm([Math.cos(a),Math.sin(a)*.38,Math.sin(a)*.26+(rand()-.5)*.015]);v=.99+rand()*.02;delayV=rand()*.008;sp=0;break}
+      case 'fan': {const arms=p.arms||9,arm=i%arms,t=((i%arms)/(arms-1||1)-.5)*1.95+(rand()-.5)*.045;d=norm([Math.sin(t),Math.cos(t)*(.78+rand()*.18),(rand()-.5)*.12]);v=.98+rand()*.04;delayV=rand()*.012;sp=0;break}
       case 'palm': {const arm=i%(p.arms||9),t=(arm/(p.arms||9)-.5)*1.35+(rand()-.5)*.08;d=norm([Math.sin(t),.72+rand()*.26,Math.cos(t)*(.18+(rand()-.5)*.18)]);v=.9+rand()*.22;break}
       case 'coconut': {const arm=i%(p.arms||8),t=(arm/(p.arms||8)-.5)*1.44+(rand()-.5)*.1;d=norm([Math.sin(t),.63+rand()*.34,Math.cos(t)*.24]);if(rand()<.38){d=norm([d[0]+(rand()-.5)*.62,d[1]-.12,d[2]+(rand()-.5)*.62])}v=.85+rand()*.22;break}
       case 'brocade':case 'crown':case 'kamuro':case 'willow':case 'horsetail': {const elev=p.shape==='horsetail'?.22+rand()*.38:p.shape==='crown'?.48+rand()*.46:.32+rand()*.62;d=norm([Math.cos(a),elev,Math.sin(a)]);v=.78+rand()*.25;fl*=p.shape==='kamuro'?1.16:1;break}
-      case 'waterfall': {const lane=i%(p.arms||13),lanes=p.arms||13;o=[(lane/(lanes-1)-.5)*2.5,.58+rand()*.9,(rand()-.5)*.5];d=norm([(rand()-.5)*.16,-.86-rand()*.13,(rand()-.5)*.12]);v=.48+rand()*.16;fl*=.6;break}
-      case 'rain':case 'silverrain': {o=[(rand()-.5)*1.05,.15+rand()*.9,(rand()-.5)*.75];d=norm([(rand()-.5)*.5,-.75-rand()*.25,(rand()-.5)*.4]);v=.36+rand()*.28;sizeMul*=p.shape==='silverrain'?.72:.82;fl*=.7;break}
-      case 'leaves': {o=[(rand()-.5)*1.3,(rand()-.15)*.85,(rand()-.5)*1.1];d=norm([(rand()-.5)*.75,-.16-rand()*.32,(rand()-.5)*.65]);v=.24+rand()*.28;sp=(rand()-.5)*1.1;break}
-      case 'crossette':case 'multiCrossette': {const child=i%5!==0;if(child){const parent=unit(),axis=rand()*Math.PI*2;d=norm([parent[0]+Math.cos(axis)*.48,parent[1]+(rand()-.5)*.45,parent[2]+Math.sin(axis)*.48]);o=parent.map(n=>n*(p.shape==='multiCrossette'?.45:.55));delayV=p.delay+(p.shape==='multiCrossette'?(i%3)*.17:rand()*.12);br=1;v=.58+rand()*.32;sizeMul*=.72}else{d=unit();v=1.05;colorV=.3}break}
-      case 'crackle':case 'dragon': {const micro=i%3!==0;if(micro){const parent=unit();o=parent.map(n=>n*(p.shape==='dragon'?.48:.35));d=norm([parent[0]+(rand()-.5)*1.2,parent[1]+(rand()-.5)*1.1,parent[2]+(rand()-.5)*1.2]);delayV=p.delay+rand()*.75;br=1;v=.34+rand()*.5;sizeMul*=p.shape==='dragon'?.55:.5}else{d=unit();v=.9+rand()*.25;sizeMul*=p.shape==='dragon'?1.18:.82}break}
-      case 'glitter': d=unit();o=[(rand()-.5)*.58,(rand()-.5)*.58,(rand()-.5)*.58];v=.2+rand()*.48;delayV=rand()*.7;sizeMul*=.62;break;
+      case 'waterfall': {const lane=i%(p.arms||13),lanes=p.arms||13,burst=unit();o=[(rand()-.5)*.1,(rand()-.5)*.1,(rand()-.5)*.1];d=norm([burst[0],Math.max(.18,burst[1]+.32),burst[2]]);v=.78+rand()*.16;delayV=rand()*.02;fl*=1.08;st=lane/Math.max(1,lanes-1);break}
+      case 'rain':case 'silverrain': {const burst=unit();o=[(rand()-.5)*.12,(rand()-.5)*.12,(rand()-.5)*.12];d=norm([burst[0],Math.max(.12,burst[1]+.22),burst[2]]);v=.76+rand()*.22;delayV=rand()*.02;sizeMul*=p.shape==='silverrain'?.72:.82;fl*=.94;break}
+      case 'leaves': {const burst=unit();o=[(rand()-.5)*.08,(rand()-.5)*.08,(rand()-.5)*.08];d=norm([burst[0],Math.max(.16,burst[1]+.3),burst[2]]);v=.78+rand()*.2;delayV=rand()*.018;sp=0;fl*=1.08;break}
+      case 'crossette':case 'multiCrossette': {const child=i%5!==0;if(child){const parent=unit(),axis=rand()*Math.PI*2;d=norm([parent[0]+Math.cos(axis)*.48,parent[1]+(rand()-.5)*.45,parent[2]+Math.sin(axis)*.48]);o=parent.map(n=>n*(p.shape==='multiCrossette'?.08:.18));delayV=rand()*.025;br=1;v=.88+rand()*.18;sizeMul*=.78}else{d=unit();v=.96+rand()*.12;colorV=.3;delayV=rand()*.012}break}
+      case 'crackle':case 'dragon': {const micro=i%3!==0;if(micro){const parent=unit();o=parent.map(n=>n*(p.shape==='dragon'?.1:.34));d=norm([parent[0]+(rand()-.5)*1.2,parent[1]+(rand()-.5)*1.1,parent[2]+(rand()-.5)*1.2]);delayV=p.shape==='dragon'?rand()*.015:p.delay+rand()*.3;br=1;v=p.shape==='dragon'?.88+rand()*.2:.68+rand()*.5;sizeMul*=p.shape==='dragon'?.68:.62}else{d=unit();v=.9+rand()*.25;delayV=rand()*.018;sizeMul*=p.shape==='dragon'?1.18:.92}break}
+      case 'glitter': d=unit();o=[(rand()-.5)*.05,(rand()-.5)*.05,(rand()-.5)*.05];v=.86+rand()*.13;delayV=rand()*.012;sp=0;sizeMul*=.78;break;
       case 'strobe': d=unit();v=.78+rand()*.3;pl=1;sizeMul*=1.06;delayV=rand()*.12;break;
       case 'comet': {d=norm([(rand()-.5)*.08,.96,(rand()-.5)*.08]);v=.82+rand()*.1;sizeMul*=1.28;break}
       case 'whistle': {d=norm([(rand()-.5)*.045,1,(rand()-.5)*.045]);v=.92+rand()*.1;sizeMul*=1.12;break}
       case 'colorwave': d=unit();colorV=rand();break;
-      case 'clusters': {const group=i%6,ang=group*Math.PI/3;d=norm([Math.cos(ang)*(0.72+rand()*.2),Math.sin(ang)*(0.72+rand()*.2),(rand()-.5)*.65]);o=[Math.cos(ang)*.1,Math.sin(ang)*.1,(rand()-.5)*.12];colorV=group/5;break}
-      case 'aurora': {const arm=i%(p.arms||7),t=((arm/(p.arms||7-1))-.5)*1.7;d=norm([Math.sin(t),.78+rand()*.18,(rand()-.5)*.28]);o=[Math.sin(t)*.18,(rand()-.5)*.16,(rand()-.5)*.25];colorV=arm/(p.arms||7-1);v=.78+rand()*.22;break}
+      case 'clusters': {const group=i%6,ang=group*Math.PI/3,side=(rand()-.5)*.32,vertical=(rand()-.5)*.24,cx=Math.cos(ang),cz=Math.sin(ang);d=norm([cx*.82-Math.sin(ang)*side,vertical,cz*.82+Math.cos(ang)*side]);o=[cx*.1,(rand()-.5)*.04,cz*.1];v=.94+rand()*.1;sizeMul*=.94;colorV=group/5;delayV=rand()*.015;break}
+      case 'aurora': {const arm=i%(p.arms||7),t=((arm/(p.arms||7-1))-.5)*1.7;d=norm([Math.sin(t),.78+rand()*.18,(rand()-.5)*.28]);o=[(rand()-.5)*.05,(rand()-.5)*.05,(rand()-.5)*.05];colorV=arm/(p.arms||7-1);v=.88+rand()*.12;delayV=rand()*.015;sp=0;break}
       case 'opal': {const arc=i%3,t=(i/Math.max(1,base))*Math.PI*2;d=norm([Math.cos(t)*.72,Math.sin(t)*.48+(arc-1)*.25,Math.sin(t)*.42]);o=[0,(arc-1)*.12,0];colorV=arc/2;break}
       case 'prism': {const sector=i%3,t=a;d=norm([Math.cos(t)*(.45+sector*.2),Math.sin(t),Math.sin(t)*.45]);colorV=sector/2;break}
       case 'coral':case 'frost': {const arms=p.branches||6,arm=i%arms,t=arm/arms*Math.PI*2;d=norm([Math.cos(t)*(.62+rand()*.34),(rand()-.2)*.82,Math.sin(t)*(.62+rand()*.34)]);if(rand()<.48)d=norm([d[0]+(rand()-.5)*.68,d[1]+.35+rand()*.35,d[2]+(rand()-.5)*.68]);v=.66+rand()*.5;break}
-      case 'constellation': {const group=i%8,t=group*Math.PI/4;d=norm([Math.cos(t)*(.55+rand()*.38),Math.sin(t)*(.55+rand()*.38),(rand()-.5)*.45]);o=[(rand()-.5)*.4,(rand()-.5)*.4,(rand()-.5)*.35];v=.52+rand()*.32;break}
+      case 'constellation': {const group=i%8,t=group*Math.PI/4;d=norm([Math.cos(t)*(.55+rand()*.38),Math.sin(t)*(.55+rand()*.38),(rand()-.5)*.45]);o=[(rand()-.5)*.04,(rand()-.5)*.04,(rand()-.5)*.04];v=.32+rand()*.16;delayV=rand()*.018;sp=0;break}
       case 'ember': d=unit();v=.3+rand()*.52;sizeMul*=.7;delayV=rand()*.22;break;
-      case 'fish': {const group=i%8,t=group*Math.PI/4;o=[Math.cos(t)*.24,(rand()-.5)*.28,Math.sin(t)*.24];d=norm([Math.cos(t)+(rand()-.5)*.7,(rand()-.5)*.42,Math.sin(t)+(rand()-.5)*.7]);v=.72+rand()*.45;delayV=(group%3)*.13;break}
-      case 'pearls': {const group=i%7,t=group*Math.PI*2/7;o=[Math.cos(t)*.24,(rand()-.5)*.22,Math.sin(t)*.24];d=norm([Math.cos(t)*.7+(rand()-.5)*.25,(rand()-.5)*.5,Math.sin(t)*.7+(rand()-.5)*.25]);v=.42+rand()*.24;sizeMul*=1.25;delayV=(group%3)*.12;break}
-      case 'spinner': {const arm=i%(p.arms||5),t=arm*2*Math.PI/(p.arms||5)+r*.45;d=norm([Math.cos(t),Math.sin(t)*.62,Math.sin(t)]);sp=1.5+rand()*1.5;break}
+      case 'fish': {const group=i%8,t=group*Math.PI/4;o=[Math.cos(t)*.055,(rand()-.5)*.07,Math.sin(t)*.055];d=norm([Math.cos(t)+(rand()-.5)*.48,.08+(rand()-.5)*.28,Math.sin(t)+(rand()-.5)*.48]);v=.76+rand()*.28;delayV=rand()*.018;break}
+      case 'pearls': {const group=i%7,t=group*Math.PI*2/7;o=[Math.cos(t)*.04,(rand()-.5)*.05,Math.sin(t)*.04];d=norm([Math.cos(t)*(.2+(rand()-.5)*.16),-.78-rand()*.18,Math.sin(t)*(.2+(rand()-.5)*.16)]);v=.52+rand()*.18;sizeMul*=1.18;delayV=rand()*.035;sp=0;break}
+      case 'spinner': {const arm=i%(p.arms||5),t=arm*2*Math.PI/(p.arms||5)+r*.34;d=norm([Math.cos(t),Math.sin(t)*.66,Math.sin(t)]);v=.88+rand()*.17;sp=0;break}
       default:d=unit();
     }
     if(p.colorMode==='layers'&&p.layers>1)colorV=layer/(p.layers-1);
@@ -1973,6 +1973,12 @@ effectShaders.vertex=effectShaders.vertex.replace('float drag=max(.015,aDrag);fl
 effectShaders.vertex=effectShaders.vertex.replace('float fallTravel=grav*(1.0-exp(-drag*t)*(1.0+drag*t))/(drag*drag);','float fallTravel=grav*(1.0-exp(-drag*pathAge)*(1.0+drag*pathAge))/(drag*drag);');
 effectShaders.vertex=effectShaders.vertex.replace('if(uKind<.5&&uColorVariation>.0){col=mix(col,uColorB,clamp(aColor,0.0,1.0)*uColorVariation*.22);}','if(uKind<.5&&uColorVariation>.0){col=mix(col,uColorB,clamp(aColor,0.0,1.0)*uColorVariation*.22);}if(uKind>12.5&&uKind<13.5){float cycle=.5+.5*sin(t*2.35+aSeed*6.283+aColor*2.1);col=mix(uColorA,uColorB,cycle);col=mix(col,uColorC,.18+.18*sin(t*3.1+aSeed*4.0));}');
 effectShaders.vertex=effectShaders.vertex.replace('attribute float aDrag; attribute float aFall; attribute float aPulse; attribute float aSpin;','attribute vec2 aPhysics; attribute vec2 aMotion;').replaceAll('aDrag','aPhysics.x').replaceAll('aFall','aPhysics.y').replaceAll('aPulse','aMotion.x').replaceAll('aSpin','aMotion.y');
+effectShaders.vertex=effectShaders.vertex.replace('if(uKind>5.5&&uKind<6.5){pos.x+=sin(t*1.3+aSeed*12.0)*.04;pos.z+=cos(t*1.1+aSeed*7.0)*.04;}','if(uKind>5.5&&uKind<6.5){pos.x+=sin(t*1.3+aSeed*12.0)*.04;pos.z+=cos(t*1.1+aSeed*7.0)*.04;pos+=uGravityDirection*.42*t*smoothstep(.18,.62,t);}');
+effectShaders.vertex=effectShaders.vertex.replace('float wobble=sin(t*(2.5+aSeed*2.0)+aSeed*17.0)*uMotionVariation*uIrregularity;d.x+=wobble*.18;d.z+=cos(t*2.1+aSeed*11.0)*uMotionVariation*uIrregularity*.18;','float motionScale=(uKind>14.5&&uKind<15.5)?.18:1.0;float wobble=sin(t*(2.5+aSeed*2.0)+aSeed*17.0)*uMotionVariation*uIrregularity*motionScale;d.x+=wobble*.18;d.z+=cos(t*2.1+aSeed*11.0)*uMotionVariation*uIrregularity*.18*motionScale;');
+effectShaders.vertex=effectShaders.vertex.replace('if(uKind>8.5&&uKind<9.5){pos.x+=sin(t*1.7+aSeed*6.28)*.18*t;pos.z+=cos(t*1.25+aSeed*4.0)*.12*t;}','if(uKind>8.5&&uKind<9.5){pos.x+=sin(t*1.1+aSeed*9.0)*.025*t;pos.z+=sin(t*1.3+aSeed*7.0)*.018*t;}if(uKind>13.5&&uKind<14.5){pos.x+=sin(t*4.8+aSeed*26.0)*.055*t;pos.z+=cos(t*4.1+aSeed*21.0)*.045*t;pos.y+=sin(t*3.0+aSeed*14.0)*.025*t;}if(uKind>15.5&&uKind<16.5){pos.x+=sin(t*1.2+aSeed*13.0)*.025*t;pos.z+=cos(t*1.05+aSeed*17.0)*.02*t;}');
+effectShaders.vertex=effectShaders.vertex.replace('smoothstep(.15,.55,t)','smoothstep(.035,.18,t)');
+effectShaders.vertex=effectShaders.vertex.replace('float lifeFade=pow(max(0.0,1.0-t/life),uFade);','float normalizedAge=t/life;float lifeFade=pow(max(0.0,1.0-normalizedAge),uFade);if(uKind>6.5&&uKind<7.5)lifeFade=1.0-smoothstep(.76,.87,normalizedAge);if((uKind>8.5&&uKind<9.5)||(uKind>16.5&&uKind<17.5)||(uKind>17.5&&uKind<18.5))lifeFade=1.0-smoothstep(.78,.9,normalizedAge);');
+effectShaders.vertex=effectShaders.vertex.replace('if(uKind>9.5&&uKind<10.5)pulse*=.7+.3*step(.56,fract(t*2.7+aSeed));','if(uKind>9.5&&uKind<10.5)pulse*=.12+.88*step(.43,fract(t*(8.0+aSeed*3.0)+aSeed*13.0));');
 function updateEffectScene(now){
   if(!effectRenderer||!effectScene||effectContextLost)return;const calcStart=performance.now();activeEffectIds.clear();const preview=!!previewType&&!state.playing;let candidates=0,estimated=0;
   const visibleClips=preview?[]:state.clips.filter(c=>isTimelineTrackVisible(c,'effect')&&state.playhead>=c.start&&state.playhead<=c.start+c.duration).slice(0,20);
