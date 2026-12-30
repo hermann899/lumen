@@ -3042,6 +3042,97 @@ function filmOpenStudio(returnMode=null){
 
 filmUpgradeBoot();filmMakePost();filmEnsureState();
 
+
+/* Film Studio live viewport hardening.
+   Keep the shared product renderer authoritative; never leave the moved stage blank
+   if the film post-processing pass or a resize callback fails. */
+function filmShowViewportDiagnostic(message){
+  let box=document.getElementById('filmViewportDiagnostic');
+  if(!box){box=document.createElement('div');box.id='filmViewportDiagnostic';box.style.cssText='position:absolute;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 36px));padding:16px 18px;border:1px solid #806c45;border-radius:8px;background:#111719ed;color:#eadbb8;font:12px/1.5 Inter,Segoe UI,Arial,sans-serif;box-shadow:0 12px 35px #0009;white-space:pre-wrap';const host=document.getElementById('filmStageHost');(host||document.body).append(box)}
+  box.textContent=message;box.style.display='block';
+}
+function filmHideViewportDiagnostic(){const box=document.getElementById('filmViewportDiagnostic');if(box)box.style.display='none'}
+function filmSafePreviewRender(){
+  if(!filmOpen)return false;
+  const stage=document.querySelector('#filmStageHost>.stage')||document.querySelector('.film-preview-wrap .stage');
+  if(stage){stage.style.display='block';stage.style.visibility='visible';stage.style.opacity='1';stage.style.position='absolute';stage.style.inset='0';stage.style.width='100%';stage.style.height='100%'}
+  if(productCanvas){productCanvas.classList.add('active');productCanvas.style.display='block';productCanvas.style.visibility='visible';productCanvas.style.opacity='1';productCanvas.style.zIndex='1'}
+  if(canvas){canvas.classList.remove('active');canvas.style.display='none';canvas.style.visibility='hidden';canvas.style.opacity='0'}
+  if(!THREE||!renderer||!scene||!camera){
+    const detail=threeImportFailure?.message||lastThreeError?.message||'Three.js-Renderer, Szene oder Kamera wurde nicht initialisiert.';
+    filmShowViewportDiagnostic('Die 3D-Vorschau konnte nicht initialisiert werden.\n\n'+detail+'\n\nPrüfe die Netzwerkverbindung und die Three.js-CDN-Ladung.');return false;
+  }
+  try{
+    const host=document.getElementById('filmStageHost');
+    const parent=productCanvas?.parentElement;
+    const rect=(stage||host||parent)?.getBoundingClientRect?.();
+    const w=Math.max(1,Math.floor(rect?.width||host?.clientWidth||parent?.clientWidth||1));
+    const h=Math.max(1,Math.floor(rect?.height||host?.clientHeight||parent?.clientHeight||1));
+    if(stage&&(stage.clientWidth<2||stage.clientHeight<2)){stage.style.minWidth='1px';stage.style.minHeight='1px'}
+    if(!modelRoot){buildModel()}
+    if(!modelRoot){filmShowViewportDiagnostic('Das Produktmodell wurde nicht erstellt. Öffne den Produktreiter erneut und prüfe die technische Diagnose.');return false}
+    if(modelRoot.parent!==scene)scene.add(modelRoot);
+    modelRoot.visible=true;modelRoot.updateWorldMatrix?.(true,true);
+    if(!camera.isPerspectiveCamera){filmShowViewportDiagnostic('Die Produktkamera ist nicht korrekt initialisiert.');return false}
+    if(!Number.isFinite(camera.position.x)||!Number.isFinite(camera.position.y)||!Number.isFinite(camera.position.z)){
+      camera.position.set(3.35,2.5,4.7);camera.lookAt(0,0,0);
+    }
+    if(Math.abs(camera.position.x)+Math.abs(camera.position.y)+Math.abs(camera.position.z)<.001){camera.position.set(3.35,2.5,4.7);camera.lookAt(0,0,0)}
+    if(w>1&&h>1){
+      const ratio=Math.min(window.devicePixelRatio||1,1.5);
+      if(renderer.getPixelRatio?.()!==ratio)renderer.setPixelRatio(ratio);
+      renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    }
+    renderer.setRenderTarget(null);renderer.setScissorTest(false);renderer.autoClear=true;
+    renderer.resetState?.();
+    renderer.clear(true,true,true);
+    renderer.render(scene,camera);
+    filmHideViewportDiagnostic();
+    return true;
+  }catch(error){
+    console.error('Film Studio viewport render failed:',error);
+    try{renderer?.setRenderTarget(null);renderer?.setScissorTest(false);renderer.autoClear=true;renderer?.render(scene,camera)}catch(renderError){console.error('Film Studio direct fallback failed:',renderError)}
+    filmShowViewportDiagnostic('Fehler beim Rendern der Produktvorschau:\n'+(error?.stack||error?.message||String(error)));
+    return false;
+  }
+}
+
+/* The original film animation still calculates all transforms. The final visible
+   frame is then drawn directly by the product renderer, bypassing a potentially
+   failing post-process pass during interactive editing. */
+const filmApplyAtBeforeViewportRepair=filmApplyAt;
+filmApplyAt=function(time,showMode=false){
+  let result;
+  try{result=filmApplyAtBeforeViewportRepair(time,showMode)}
+  catch(error){console.error('Film animation evaluation failed:',error);if(filmOpen)filmShowViewportDiagnostic('Fehler beim Anwenden der Inszenierung:\n'+(error?.message||String(error)))}
+  if(filmOpen&&!showMode)filmSafePreviewRender();
+  return result;
+};
+
+/* Open the studio only after making the actual product canvas active and visible.
+   Repeat once after layout settles because the preview is hosted in a different grid. */
+const filmOpenStudioBeforeViewportRepair=filmOpenStudio;
+filmOpenStudio=function(returnMode=null){
+  filmOpenStudioBeforeViewportRepair(returnMode);
+  if(!filmOpen)return;
+  const refresh=()=>{
+    if(!filmOpen)return;
+    try{
+      const stage=document.querySelector('#filmStageHost>.stage');
+      if(stage){stage.style.display='block';stage.style.visibility='visible';stage.style.opacity='1'}
+      if(productCanvas){productCanvas.classList.add('active');productCanvas.style.display='block';productCanvas.style.visibility='visible';productCanvas.style.opacity='1'}
+      if(canvas){canvas.classList.remove('active');canvas.style.display='none';canvas.style.visibility='hidden'}
+      if(!modelRoot)buildModel();
+      if(modelRoot&&!filmBase){modelRoot.visible=true;filmCaptureBase()}
+      resizeThree();
+      filmApplyAt(filmEnsureState().playhead);
+      filmSafePreviewRender();
+    }catch(error){console.error('Film Studio opening failed:',error);filmShowViewportDiagnostic('Film Studio konnte die 3D-Vorschau nicht starten:\n'+(error?.stack||error?.message||String(error)))}
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(refresh));
+  setTimeout(refresh,240);
+};
+
 })();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
