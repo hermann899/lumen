@@ -107,7 +107,7 @@ body.export-busy #cancelVideoRender{pointer-events:auto;opacity:1}
 </head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="mark">✳</div><div><strong>LUMEN STUDIO</strong><small>VISUAL SHOW DESIGN</small></div></div><input id="projectName" class="project-title" value="Aurora — Konzept 01" aria-label="Projektname"><button class="btn icon layout-toggle" id="toggleLeft" type="button" title="Linke Seitenleiste einklappen">‹</button><button class="btn icon layout-toggle" id="toggleRight" type="button" title="Rechte Seitenleiste einklappen">›</button><button class="btn" id="projectManagerBtn" type="button">Projekte</button><div class="top-spacer"></div><div class="status"><span class="dot"></span><span id="saveStatus">Lokal gespeichert</span></div><button class="btn icon" id="undoBtn" title="Rückgängig · Strg+Z">↶</button><button class="btn icon" id="redoBtn" title="Wiederholen · Strg+Y">↷</button><button class="btn" id="openBtn">Öffnen</button><button class="btn" id="saveBtn">Speichern</button><button class="btn primary" id="exportBtn">Projekt exportieren&nbsp; ↗</button><input id="fileInput" class="hidden" type="file" accept=".json,.lumen,application/json"></header>
-<nav class="nav"><button class="active" data-mode="overview">Übersicht</button><button data-mode="product">Produkt</button><button data-mode="package">Verpackung</button><button data-mode="billboard">Werbetafel</button><button data-mode="effects">Feuerwerk</button><button data-mode="show">Show-Editor</button><button data-mode="render">Render &amp; Export</button><div class="step">WORKFLOW <i class="done"></i><i class="done"></i><i></i></div></nav>
+<nav class="nav"><button class="active" data-mode="overview">Übersicht</button><button data-mode="product">Produkt</button><button data-mode="pfs">PFS</button><button data-mode="billboard">Werbetafel</button><button data-mode="effects">Feuerwerk</button><button data-mode="show">Show-Editor</button><button data-mode="render">Render &amp; Export</button><div class="step">WORKFLOW <i class="done"></i><i class="done"></i><i></i></div></nav>
 <main class="main"><aside class="sidebar" id="sidebar"></aside><div class="splitter vertical" id="leftSplitter" role="separator" aria-label="Breite der linken Seitenleiste ändern" tabindex="0"></div><section class="stage"><canvas id="productView" aria-label="Interaktive 3D-Produktansicht"></canvas><canvas id="effectView" aria-label="Interaktive dreidimensionale Partikelsimulation"></canvas><div id="webglError" class="webgl-error hidden"><b id="diagTitle">3D-Vorschau nicht verfügbar</b><div id="diagMessage"></div><details><summary>Technische Diagnose</summary><pre id="diagDetail"></pre></details></div><div class="stage-head"><span class="pill" id="viewLabel">STUDIO · PRODUKTVORSCHAU</span><button class="btn icon hidden" id="resetView" title="Ansicht zurücksetzen">↺</button></div><div class="stage-controls"><button class="btn" id="envBtn">Umgebung: Studio</button><button class="btn" id="fullscreenBtn">⛶</button></div><div class="sim-hud hidden" id="simHud"><div>FPS <strong id="hudFps">—</strong> · Ø <strong id="hudAvg">—</strong> · <strong id="hudFrame">—</strong> ms · <span id="hudQuality">HIGH</span></div><div><strong id="hudParticles">0</strong> Partikel · <strong id="hudClips">0</strong> Effekte <button class="effect-action" id="diagToggle" title="Diagnose ein-/ausblenden">⌁</button><button class="effect-action" id="hudToggle" title="Leistungsanzeige ausblenden">×</button></div><pre id="diagPanel" class="diag-panel hidden"></pre></div><div class="burst-flash" id="burstFlash"></div><div class="mode-note" id="modeNote">Virtuelle Produktvisualisierung · keine technische Innenkonstruktion</div><div class="canvas-caption" id="canvasCaption">Designstudio / Produktansicht</div><div class="caption-right" id="canvasRight">DRAG ZUM DREHEN · SCROLLEN ZUM ZOOMEN</div></section><div class="splitter vertical" id="rightSplitter" role="separator" aria-label="Breite der Eigenschaftenleiste ändern" tabindex="0"></div><aside class="inspector" id="inspector"></aside></main><div class="splitter horizontal" id="timelineSplitter" role="separator" aria-label="Höhe der Timeline ändern" tabindex="0"></div>
 <section class="bottom"><div class="timeline-bar"><strong>Show-Timeline</strong><div class="transport"><button class="btn" id="stepBackBtn" title="Ein Bild zurück">◀|</button><button class="btn" id="playBtn" title="Abspielen">▶</button><button class="btn" id="stepForwardBtn" title="Ein Bild vor">|▶</button><button class="btn" id="stopBtn" title="Zum Anfang">■</button><button class="btn" id="loopBtn" title="Schleifenwiedergabe">↻</button><span class="timecode" id="timecode">00:00.0</span></div><span class="subtle">Sekunden · Ziehen auf Leerfläche: Mehrfachauswahl · Strg/Shift+Ziehen: Auswahl ergänzen</span><div class="timeline-actions"><label class="timeline-zoom-control">Zoom <input id="timelineZoom" type="range" min="4" max="64" value="16"><span id="timelineZoomValue">16 px/s</span></label><select id="timelineSnap" class="timeline-select" aria-label="Rastereinrastung"><option value="0">Raster aus</option><option value="0.1" selected>0,1 s</option><option value="0.5">0,5 s</option><option value="1">1 s</option><option value="5">5 s</option></select><button class="btn" id="timelineFit" title="Show an Breite anpassen">Einpassen</button><select id="addTrackType" class="timeline-select" aria-label="Neue Spurart"><option value="effect">Feuerwerk</option><option value="audio">Audio</option><option value="text">Werbetafel</option><option value="camera">Kamera</option></select><button class="btn" id="addTrackBtn">＋ Spur</button><button class="btn" id="addCameraKeyframeBtn" title="Aktuelle Showkamera am Abspielkopf als Keyframe speichern">◆ Kamerakeyframe</button><button class="btn" id="addClipBtn">＋ Effektclip</button><button class="btn" id="duplicateBtn">Duplizieren</button><button class="btn" id="deleteBtn">Löschen</button></div></div><div class="timeline"><div class="track-labels" id="trackLabels"></div><div class="timeline-scroll" id="timelineScroll"><div class="ruler" id="ruler"></div><div class="track-area" id="trackArea"></div></div></div></section>
 </div><div class="timeline-context hidden" id="timelineContext" role="menu"></div><div class="project-overlay hidden" id="projectManager" role="dialog" aria-modal="true" aria-labelledby="projectManagerTitle"><div class="project-dialog"><header><div><h2 id="projectManagerTitle">Lokale Projekte</h2><p>Projekte und eingebettete Medien bleiben in diesem Browser und auf dieser Website-Origin.</p></div><button class="btn icon" id="projectManagerClose" aria-label="Schließen">×</button></header><div class="project-dialog-actions"><button class="btn primary" id="projectNewBtn">Neues Projekt</button><button class="btn" id="projectDuplicateBtn">Aktuelles duplizieren</button><button class="btn" id="projectDeleteBtn">Aktuelles löschen</button><button class="btn" id="projectExportBtn">Projektdatei exportieren</button></div><div class="project-list" id="projectList"></div><div class="render-note">Projektdateien (.lumen.json) enthalten Projektzustand und eingebettete Mediendaten. IndexedDB ist browser- und originlokal; es gibt keine Gerätesynchronisierung.</div></div></div><div class="toast" id="toast"></div>
@@ -5420,6 +5420,10 @@ document.head.append(lumenFilmFixStylesV9);
     else if(/crimson/i.test(name))motif='<path d="M7 68Q78 2 153 68" fill="none" stroke="'+c2+'" stroke-width="7" stroke-opacity=".4"/><path d="M16 74Q80 25 144 74" fill="none" stroke="'+c1+'" stroke-width="2" stroke-opacity=".75"/>';
     else if(/pearl white|monochrome/i.test(name))motif='<path d="M6 17H154 M6 73H154" stroke="#ffffff" stroke-opacity=".35"/><ellipse cx="80" cy="80" rx="54" ry="5" fill="#ffffff" opacity=".16"/>';
     else if(/botanical/i.test(name))motif='<path d="M8 74Q36 52 28 20Q63 43 65 7 M152 75Q121 51 130 17Q96 44 94 9" fill="none" stroke="'+c2+'" stroke-width="3" stroke-opacity=".46"/>';
+    else if(/obsidian/i.test(name))motif='<path d="M12 9V81 M24 4V86 M136 4V86 M148 9V81" stroke="#ffffff" stroke-width="1" stroke-opacity=".18"/><path d="M8 48H152" stroke="'+c2+'" stroke-width="5" stroke-opacity=".72"/><path d="M8 48H152" stroke="#ffffff" stroke-width="1" stroke-opacity=".75"/>';
+    else if(/aurum sweep/i.test(name))motif='<path d="M-8 71L78 11L93 18L6 78Z" fill="'+c2+'" opacity=".2"/><path d="M-6 69L83 9 M-2 75L89 15 M5 80L96 20" stroke="'+c2+'" stroke-width="2" stroke-opacity=".9"/><path d="M8 83L96 24" stroke="#fff4cf" stroke-width="1.5"/>';
+    else if(/prismatic/i.test(name))motif='<path d="M18 72L55 15L92 72Z" fill="'+c1+'" fill-opacity=".22" stroke="'+c2+'" stroke-width="1.7"/><path d="M55 15L82 72 M55 15L120 55 M18 72L120 55" stroke="#ffffff" stroke-opacity=".65" stroke-width="1.2"/><path d="M92 72L144 23" stroke="'+c2+'" stroke-width="3" stroke-opacity=".8"/>';
+    else if(/sandstone/i.test(name))motif='<path d="M4 27Q44 8 81 27T156 27 M0 40Q43 21 82 40T160 40 M4 55Q44 36 81 55T156 55 M0 69Q43 50 82 69T160 69" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".55"/><path d="M12 78Q76 51 148 78" fill="none" stroke="'+c1+'" stroke-width="5" stroke-opacity=".28"/>';
     else if(/velvet/i.test(name))motif='<path d="M-5 18Q40 -2 82 20T165 19 M-5 72Q40 52 82 74T165 73" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".2"/>';
     else motif='<path d="M5 18Q42 2 80 20T155 18 M5 75Q42 58 80 75T155 75" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".42"/>';
     return '<svg viewBox="0 0 160 90" role="img" aria-label="'+filmEsc(name)+' – stilisierte Produkt- und Bewegungsansicht">'+
@@ -5774,6 +5778,290 @@ document.head.append(lumenFilmFixStylesV9);
 
   // Initial repair for a project that opens directly in a show workspace.
   try{lumenEnsurePersistentBillboard()}catch(error){console.warn('Persistent billboard initialization:',error)}
+
+  // -------------------------------------------------------------------------
+  // Final integration repair: PFS navigation, workspace timeline visibility,
+  // hard lock of the native product-film lane, and high-resolution show preview.
+  // This block intentionally runs after the earlier compatibility patches so
+  // the final active handlers are corrected rather than shadowed again.
+  // -------------------------------------------------------------------------
+  const lumenPfsNavButton = document.querySelector('.nav button[data-mode="package"]');
+  if(lumenPfsNavButton){
+    lumenPfsNavButton.dataset.mode='pfs';
+    lumenPfsNavButton.textContent='PFS';
+    lumenPfsNavButton.title='Product Film Studio öffnen';
+    lumenPfsNavButton.setAttribute('aria-label','Product Film Studio');
+  }
+
+  const lumenAppRoot=document.querySelector('.app');
+  function lumenSyncShowTimelineVisibility(){
+    const visible=['billboard','effects','show','render'].includes(state.mode);
+    lumenAppRoot?.classList.toggle('lumen-show-timeline-hidden',!visible);
+    const splitter=document.getElementById('timelineSplitter');
+    const timeline=document.querySelector('.app>.bottom');
+    if(splitter)splitter.setAttribute('aria-hidden',String(!visible));
+    if(timeline)timeline.setAttribute('aria-hidden',String(!visible));
+    return visible;
+  }
+
+  // The retired Packaging workspace must not be re-entered by old saved state.
+  const lumenPreviousRenderNavPFS=renderNav;
+  renderNav=function(...args){
+    if(state.mode==='package')state.mode='product';
+    const result=lumenPreviousRenderNavPFS.apply(this,args);
+    lumenSyncShowTimelineVisibility();
+    const pfs=document.querySelector('.nav button[data-mode="pfs"]');
+    if(pfs){
+      document.querySelectorAll('.nav button[data-mode]').forEach(button=>button.classList.toggle('active',filmOpen?button===pfs:button.dataset.mode===state.mode));
+      pfs.setAttribute('aria-current',filmOpen?'page':'false');
+    }
+    return result;
+  };
+
+  // PFS is now the sole primary entry point. Remove the former Product/Show launchers.
+  const lumenPfsLaunch=()=>{
+    if(filmOpen)return;
+    state.playing=false;
+    try{stopTimelineAudio()}catch{}
+    previewType=null;
+    filmOpenStudio('product');
+    const back=document.getElementById('filmBack');
+    if(back){back.textContent='← PFS';back.title='Zurück zum PFS-Menü';}
+    const pfs=document.querySelector('.nav button[data-mode="pfs"]');
+    document.querySelectorAll('.nav button[data-mode]').forEach(button=>button.classList.toggle('active',button===pfs));
+    pfs?.setAttribute('aria-current','page');
+    lumenSyncShowTimelineVisibility();
+  };
+  const pfsButton=document.querySelector('.nav button[data-mode="pfs"]');
+  if(pfsButton)pfsButton.onclick=event=>{event.preventDefault();event.stopPropagation();lumenPfsLaunch()};
+
+  const lumenPreviousOpenFilmStudioPFS=filmOpenStudio;
+  filmOpenStudio=function(...args){
+    const result=lumenPreviousOpenFilmStudioPFS.apply(this,args);
+    if(filmOpen){
+      const pfs=document.querySelector('.nav button[data-mode="pfs"]');
+      if(pfs){document.querySelectorAll('.nav button[data-mode]').forEach(button=>button.classList.toggle('active',button===pfs));pfs.setAttribute('aria-current','page')}
+      lumenSyncShowTimelineVisibility();
+    }
+    return result;
+  };
+
+  const lumenPreviousRenderSidebarPFS=renderSidebar;
+  renderSidebar=function(...args){
+    const result=lumenPreviousRenderSidebarPFS.apply(this,args);
+    const side=document.getElementById('sidebar');
+    if(!side)return result;
+    side.querySelectorAll('.film-launch').forEach(button=>button.remove());
+    const obsoleteShowButton=side.querySelector('#filmShowOpen');
+    if(obsoleteShowButton){
+      const note=document.createElement('div');
+      note.className='subtle lumen-pfs-inline-note';
+      note.textContent='Produktvorspann und Keyframes werden zentral im Menüpunkt PFS bearbeitet.';
+      obsoleteShowButton.replaceWith(note);
+    }
+    const dashboardPackage=side.querySelector('.dashboard-card[data-mode="package"]');
+    if(dashboardPackage){
+      dashboardPackage.dataset.mode='pfs';
+      dashboardPackage.innerHTML='<b>Product Film Studio</b><small>Produktinszenierung, Keyframes und Vorspann gestalten.</small>';
+      dashboardPackage.onclick=event=>{event.preventDefault();event.stopPropagation();lumenPfsLaunch()};
+    }
+    return result;
+  };
+
+  // Explicitly update the toolbar on the first load too, not only after a tab click.
+  if(state.mode==='package')state.mode='product';
+  lumenSyncShowTimelineVisibility();
+  const pfsCard=document.querySelector('#sidebar .dashboard-card[data-mode="package"]');
+  if(pfsCard){pfsCard.dataset.mode='pfs';pfsCard.innerHTML='<b>Product Film Studio</b><small>Produktinszenierung, Keyframes und Vorspann gestalten.</small>';pfsCard.onclick=lumenPfsLaunch}
+  document.querySelectorAll('#sidebar .film-launch').forEach(button=>button.remove());
+  const initialShowLaunch=document.querySelector('#sidebar #filmShowOpen');
+  if(initialShowLaunch){const note=document.createElement('div');note.className='subtle lumen-pfs-inline-note';note.textContent='Produktvorspann und Keyframes werden zentral im Menüpunkt PFS bearbeitet.';initialShowLaunch.replaceWith(note)}
+
+  // Keep the automatically managed product-film lane locked even if another
+  // timeline rebuild replaces its row. Check drop coordinates as well, because
+  // pointer-events:none makes the parent track-area receive the browser event.
+  function lumenApplyNativeFilmLaneLock(){
+    const track=state.tracks?.find(item=>item.id==='track-product-film'||item.kind==='film');
+    if(track){track.id='track-product-film';track.kind='film';track.locked=true;track.name=track.name||'Produktfilm · Native 3D'}
+    const hidden=!!state.filmStudio?.intro?.trackHidden;
+    const label=document.querySelector('#trackLabels [data-track-id="track-product-film"]');
+    const row=document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]');
+    for(const node of [label,row].filter(Boolean)){
+      node.classList.add('lumen-film-track-locked');
+      node.setAttribute('aria-disabled','true');
+      node.setAttribute('title','Automatisch verwaltete Produktfilmspur · Bearbeitung ausschließlich im PFS');
+      node.style.filter='grayscale(1)';
+      node.style.opacity=hidden?'0':'1';
+      node.style.display=hidden?'none':'';
+      node.style.cursor='not-allowed';
+      node.style.pointerEvents='none';
+      node.querySelectorAll('button,.track-tool,.clip').forEach(child=>{
+        child.setAttribute('aria-disabled','true');
+        child.style.pointerEvents='none';
+        child.style.cursor='not-allowed';
+      });
+    }
+    if(row){
+      row.style.backgroundColor='#292d2e';
+      row.querySelectorAll('.clip').forEach(clip=>{
+        clip.style.filter='grayscale(1)';clip.style.opacity='.45';clip.style.pointerEvents='none';clip.style.cursor='not-allowed';
+      });
+    }
+  }
+  const trackAreaForLock=document.getElementById('trackArea');
+  if(trackAreaForLock){
+    const isLockedLanePoint=event=>{
+      const row=document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]');
+      if(!row||!Number.isFinite(event.clientY))return false;
+      const rect=row.getBoundingClientRect();
+      return event.clientY>=rect.top&&event.clientY<=rect.bottom&&event.clientX>=rect.left&&event.clientX<=rect.right;
+    };
+    ['dragenter','dragover','drop'].forEach(type=>trackAreaForLock.addEventListener(type,event=>{
+      if(!isLockedLanePoint(event))return;
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='none';
+      if(type==='drop'){
+        const now=Date.now();
+        if(!lumenApplyNativeFilmLaneLock.lastDropToast||now-lumenApplyNativeFilmLaneLock.lastDropToast>900){
+          lumenApplyNativeFilmLaneLock.lastDropToast=now;
+          try{toast('Die Produktfilmspur ist dauerhaft gesperrt. Elemente können hier nicht abgelegt werden.')}catch{}
+        }
+      }
+    },true));
+    trackAreaForLock.addEventListener('pointerdown',event=>{
+      if(!isLockedLanePoint(event))return;
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    },true);
+    const lockObserver=new MutationObserver(()=>lumenApplyNativeFilmLaneLock());
+    lockObserver.observe(trackAreaForLock,{childList:true,subtree:true});
+    const labels=document.getElementById('trackLabels');
+    if(labels)lockObserver.observe(labels,{childList:true,subtree:true});
+  }
+  lumenApplyNativeFilmLaneLock();
+
+  // Full-HD minimum drawing buffer for the PFS preview and the in-show product intro.
+  // The ratio is capped to protect performance on smaller displays.
+  function lumenShouldUseFilmHighResolution(){
+    if(filmOpen)return true;
+    const intro=state.filmStudio?.intro;
+    const track=state.tracks?.find(item=>item.id==='track-product-film'||item.kind==='film');
+    const start=Math.max(0,Number(intro?.start)||0);
+    const duration=Math.max(.1,Number(intro?.duration)||8);
+    return !!intro?.enabled&&track?.visible!==false&&['effects','show'].includes(state.mode)&&
+      Number(state.playhead)>=start&&Number(state.playhead)<start+duration;
+  }
+  function lumenApplyFilmRendererResolution(renderNow=false){
+    // PFS uses the product renderer; the Show-Editor product intro is drawn into
+    // the effects canvas. Select the renderer that is actually visible.
+    const inPfs=!!filmOpen;
+    const targetRenderer=inPfs?renderer:effectRenderer;
+    const targetCanvas=inPfs?productCanvas:canvas;
+    if(!targetRenderer||!targetCanvas)return false;
+    const stage=inPfs
+      ?(document.querySelector('#filmStageHost>.stage')||document.getElementById('filmStageHost')||targetCanvas)
+      : (document.querySelector('.stage')||targetCanvas);
+    const rect=(stage||targetCanvas).getBoundingClientRect();
+    const width=Math.max(1,Math.floor(rect.width||stage?.clientWidth||targetCanvas.clientWidth||1));
+    const height=Math.max(1,Math.floor(rect.height||stage?.clientHeight||targetCanvas.clientHeight||1));
+    if(width<2||height<2)return false;
+    const displayRatio=Math.min(window.devicePixelRatio||1,2.25);
+    const fullHdRatio=Math.max(1920/width,1080/height);
+    // Aim for at least 1920×1080 without changing the displayed CSS size.
+    // A generous ratio ceiling avoids unbounded buffers in unusually small panes.
+    const ratio=Math.max(displayRatio,Math.min(8,fullHdRatio));
+    const pixelWidth=Math.max(1,Math.round(width*ratio));
+    const pixelHeight=Math.max(1,Math.round(height*ratio));
+    const needsResize=targetRenderer.domElement.width!==pixelWidth||targetRenderer.domElement.height!==pixelHeight||Math.abs((targetRenderer.getPixelRatio?.()||0)-ratio)>.001;
+    if(needsResize){targetRenderer.setPixelRatio(ratio);targetRenderer.setSize(width,height,false)}
+    // filmRenderShowIntro renders the product scene with the product camera
+    // onto effectRenderer, so its aspect must follow that output canvas.
+    if(camera?.isPerspectiveCamera){camera.aspect=width/height;camera.updateProjectionMatrix()}
+    if(renderNow&&inPfs){
+      try{targetRenderer.setRenderTarget(null);targetRenderer.setScissorTest(false);targetRenderer.autoClear=true;targetRenderer.clear(true,true,true);targetRenderer.render(scene,camera)}
+      catch(error){console.warn('High-resolution product preview render:',error)}
+    }
+    return true;
+  }
+  const lumenPreviousResizeThreePFS=resizeThree;
+  resizeThree=function(...args){
+    const result=lumenPreviousResizeThreePFS.apply(this,args);
+    if(lumenShouldUseFilmHighResolution())lumenApplyFilmRendererResolution(false);
+    return result;
+  };
+  const lumenPreviousSafePreviewPFS=filmSafePreviewRender;
+  filmSafePreviewRender=function(...args){
+    const result=lumenPreviousSafePreviewPFS.apply(this,args);
+    if(result&&filmOpen)lumenApplyFilmRendererResolution(true);
+    return result;
+  };
+  const lumenPreviousApplyAtPFS=filmApplyAt;
+  let lumenBaseExposure=null,lumenLastAppliedExposure=null,lumenBaseEffectExposure=null,lumenLastAppliedEffectExposure=null;
+  let lumenBackgroundObject=null,lumenBackgroundBase=null,lumenBackgroundApplied=null;
+  let lumenGroundColorObject=null,lumenGroundColorBase=null,lumenGroundColorApplied=null;
+  filmApplyAt=function(time,showMode=false){
+    const result=lumenPreviousApplyAtPFS.call(this,time,showMode);
+    if(showMode&&renderer){
+      // Apply a fixed lift, never a per-frame multiplier (which would accumulate).
+      const currentExposure=Number(renderer.toneMappingExposure)||1;
+      if(lumenBaseExposure===null||lumenLastAppliedExposure===null||Math.abs(currentExposure-lumenLastAppliedExposure)>.0001)lumenBaseExposure=currentExposure;
+      renderer.toneMappingExposure=Math.min(2.5,lumenBaseExposure*1.07);
+      lumenLastAppliedExposure=renderer.toneMappingExposure;
+      // The visible Show-Editor intro is rendered by effectRenderer, not renderer.
+      if(effectRenderer){
+        const currentEffectExposure=Number(effectRenderer.toneMappingExposure)||1;
+        if(lumenBaseEffectExposure===null||lumenLastAppliedEffectExposure===null||Math.abs(currentEffectExposure-lumenLastAppliedEffectExposure)>.0001)lumenBaseEffectExposure=currentEffectExposure;
+        effectRenderer.toneMappingExposure=Math.min(2.5,lumenBaseEffectExposure*1.07);
+        lumenLastAppliedEffectExposure=effectRenderer.toneMappingExposure;
+      }
+      const background=scene?.background;
+      if(background?.isColor){
+        if(lumenBackgroundObject!==background||!lumenBackgroundApplied||!background.equals(lumenBackgroundApplied)){
+          lumenBackgroundObject=background;lumenBackgroundBase=background.clone();
+        }
+        background.copy(lumenBackgroundBase).multiplyScalar(1.025);
+        lumenBackgroundApplied=background.clone();
+      }
+      const groundColor=ground?.material?.color;
+      if(groundColor?.isColor){
+        if(lumenGroundColorObject!==groundColor||!lumenGroundColorApplied||!groundColor.equals(lumenGroundColorApplied)){
+          lumenGroundColorObject=groundColor;lumenGroundColorBase=groundColor.clone();
+        }
+        groundColor.copy(lumenGroundColorBase).multiplyScalar(1.025);
+        lumenGroundColorApplied=groundColor.clone();
+      }
+    }
+    return result;
+  };
+  const lumenPreviousRenderShowIntroPFS=filmRenderShowIntro;
+  filmRenderShowIntro=function(...args){
+    if(lumenShouldUseFilmHighResolution()&&!filmOpen)lumenApplyFilmRendererResolution(false);
+    return lumenPreviousRenderShowIntroPFS.apply(this,args);
+  };
+
+  // The timeline should be hidden on Overview, Product and PFS; the CSS class
+  // removes both the splitter and the actual timeline from the grid entirely.
+  const lumenFinalIntegrationStyle=document.createElement('style');
+  lumenFinalIntegrationStyle.id='lumen-final-pfs-integration';
+  lumenFinalIntegrationStyle.textContent=`
+    .app.lumen-show-timeline-hidden{grid-template-rows:58px 48px minmax(0,1fr)!important}
+    .app.lumen-show-timeline-hidden>#timelineSplitter,.app.lumen-show-timeline-hidden>.bottom{display:none!important}
+    .nav button[data-mode="pfs"]{color:#d5c18f;letter-spacing:.08em;font-weight:650}
+    .nav button[data-mode="pfs"].active{color:#f0d397;border-bottom-color:#b9944d}
+    .lumen-pfs-inline-note{margin:10px 2px;padding:8px 9px;border-left:2px solid #6f6040;background:#171b1c;color:#899293;font-size:9px;line-height:1.45}
+    #trackLabels [data-track-id="track-product-film"],#trackArea .track-row[data-track-id="track-product-film"]{filter:grayscale(1)!important;background-color:#292d2e!important;opacity:.62!important;cursor:not-allowed!important;pointer-events:none!important}
+    #trackArea .track-row[data-track-id="track-product-film"]{position:relative!important;overflow:hidden!important}
+    #trackArea .track-row[data-track-id="track-product-film"]:after{content:"AUTOMATISCH VERWALTET · GESPERRT";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;background:repeating-linear-gradient(135deg,#24282955 0 8px,#33383955 8px 16px);color:#c0c5c3;font:700 8px/1 Inter,Arial,sans-serif;letter-spacing:.15em;text-shadow:0 1px 2px #000;z-index:8}
+    #trackLabels [data-track-id="track-product-film"]{color:#a1a8a7!important}
+    .film-preview-wrap canvas,#filmStageHost canvas{image-rendering:auto;max-width:100%}
+    .film-preview-overlay{z-index:4}
+    @media(max-height:700px){.app.lumen-show-timeline-hidden{grid-template-rows:52px 42px minmax(0,1fr)!important}}
+  `;
+  document.head.append(lumenFinalIntegrationStyle);
+
+  // Re-apply visibility and PFS active state after initial UI construction.
+  lumenSyncShowTimelineVisibility();
+  if(filmOpen){const pfs=document.querySelector('.nav button[data-mode="pfs"]');document.querySelectorAll('.nav button[data-mode]').forEach(button=>button.classList.toggle('active',button===pfs));}
+
 })();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
