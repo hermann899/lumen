@@ -16,345 +16,7 @@
 
 .nav{gap:2px}.nav button{padding:0 11px}.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.dashboard-card{display:block;text-align:left;min-height:84px;padding:12px;border:1px solid #293136;border-radius:7px;background:linear-gradient(145deg,#191e21,#121618);color:#cdd2d0}.dashboard-card:hover{border-color:#806c45}.dashboard-card b{display:block;color:#ecd6a5;font:15px Georgia,serif;margin:0 0 6px}.dashboard-card small{display:block;color:#828d90;font-size:9px;line-height:1.4}.dashboard-stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #272e31;color:#96a0a2;font-size:10px}.dashboard-stat b{color:#ebd39a;font-weight:500}.billboard-layer{display:grid;grid-template-columns:1fr auto auto;gap:3px;align-items:center;border-bottom:1px solid #282e31;padding:4px}.billboard-layer .layer-name{overflow:hidden;text-overflow:ellipsis}.audio-wave{display:flex;gap:1px;height:12px;align-items:center;margin-top:1px}.audio-wave i{display:block;flex:1;background:#c2b1ef;opacity:.72;border-radius:1px}.clip.audio{height:29px;padding-top:2px}.clip.textclip{border-color:#507779;background:linear-gradient(90deg,#24484a,#1c3033);color:#a7d2ca}.burst-flash{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;background:radial-gradient(ellipse at 50% 49%,rgba(255,244,215,.46),rgba(240,184,82,.18) 8%,rgba(216,145,67,.055) 25%,transparent 55%);mix-blend-mode:screen}.render-note{padding:9px;border:1px solid #3b4142;border-radius:6px;color:#9da7a8;font-size:9px;line-height:1.5}.transform-readout{margin:8px 0 12px;padding:8px 9px;border:1px solid #343b3d;border-radius:6px;background:#0d1114;color:#e5cc91;font:10px/1.7 ui-monospace,monospace}.file-row{display:flex;gap:7px;flex-wrap:wrap}
 .diag-panel{white-space:pre-wrap;margin:6px 0 0;padding:8px 10px;border:1px solid #ffffff20;border-radius:8px;background:#071014e8;color:#d9e3e5;font:10px/1.45 ui-monospace,monospace;max-width:min(420px,80vw)}.export-progress{height:8px;border-radius:6px;background:#1d292b;overflow:hidden;margin:12px 0 7px}.export-progress>i{display:block;width:0;height:100%;background:linear-gradient(90deg,#9b7a3d,#e7d09b);transition:width .12s}.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.export-grid .field{margin:0}.export-actions{display:flex;gap:8px;align-items:center;margin-top:8px}.export-actions>*{flex:1}.export-check{display:flex;gap:8px;align-items:center;font-size:12px;color:#cbd5d7;padding:8px 0}.export-check input{accent-color:#d6b66e}.render-note.status-error{color:#ffb4a9}.render-note.status-ok{color:#b6e4c4}</style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
-
-/* LUMEN PFS DIRECT-ENTRY + IMMUTABLE FILM LANE PATCH
-   PFS is the Product Film Studio itself. The old launchers in Product/Show are
-   removed. The native intro lane in the master timeline is informational only:
-   it cannot receive clips and cannot be selected, moved, trimmed or opened. */
-(function lumenPfsDirectEntryAndImmutableLane(){
-  'use strict';
-  const FILM_TRACK_ID='track-product-film';
-  const LOCK_MESSAGE='Die Produktfilmspur ist ausschließlich im PFS bearbeitbar. In der Show-Timeline sind Einfügen und Bearbeiten gesperrt.';
-
-  function pfsButton(){return document.querySelector('.nav button[data-mode="pfs"]')}
-  function syncPfsTab(){
-    const button=pfsButton();
-    if(button){
-      button.textContent='PFS';
-      button.title='Product Film Studio öffnen';
-      button.setAttribute('aria-label','Product Film Studio');
-      button.setAttribute('aria-current',filmOpen?'page':'false');
-      if(filmOpen)document.querySelectorAll('.nav button[data-mode]').forEach(x=>x.classList.toggle('active',x===button));
-    }
-    const app=document.querySelector('.app');
-    const showTimelineVisible=!filmOpen&&['billboard','effects','show','render'].includes(state.mode);
-    app?.classList.toggle('lumen-show-timeline-hidden',!showTimelineVisible);
-    const splitter=document.getElementById('timelineSplitter');
-    const timeline=document.querySelector('.app>.bottom');
-    if(splitter)splitter.setAttribute('aria-hidden',String(!showTimelineVisible));
-    if(timeline)timeline.setAttribute('aria-hidden',String(!showTimelineVisible));
-  }
-
-  function openPfs(){
-    if(filmOpen){syncPfsTab();return}
-    state.playing=false;
-    try{stopTimelineAudio()}catch{}
-    previewType=null;
-    // The Studio is the PFS workspace. Closing it returns to Overview, not to
-    // the retired Product sidebar launcher.
-    filmOpenStudio('overview');
-    filmReturnMode='overview';
-    const back=document.getElementById('filmBack');
-    if(back){back.textContent='← Übersicht';back.title='PFS schließen und zur Übersicht zurückkehren'}
-    syncPfsTab();
-  }
-
-  const pfs=pfsButton();
-  if(pfs)pfs.onclick=event=>{event.preventDefault();event.stopPropagation();openPfs()};
-
-  // Remove any legacy launch buttons after every sidebar render. The PFS tab
-  // above is now the sole way into the editor.
-  const previousRenderSidebarPfsDirect=renderSidebar;
-  renderSidebar=function(...args){
-    const result=previousRenderSidebarPfsDirect.apply(this,args);
-    const side=document.getElementById('sidebar');
-    if(side){
-      side.querySelectorAll('.film-launch').forEach(node=>node.remove());
-      const oldShowButton=side.querySelector('#filmShowOpen');
-      if(oldShowButton){
-        const note=document.createElement('div');
-        note.className='subtle lumen-pfs-inline-note';
-        note.textContent='Produktfilm, Keyframes und Vorspann werden ausschließlich im Menüpunkt PFS bearbeitet.';
-        oldShowButton.replaceWith(note);
-      }
-      const oldPackage=side.querySelector('.dashboard-card[data-mode="package"]');
-      if(oldPackage){
-        oldPackage.dataset.mode='pfs';
-        oldPackage.innerHTML='<b>Product Film Studio</b><small>Produktfilm, Inszenierungen und Keyframes gestalten.</small>';
-        oldPackage.onclick=event=>{event.preventDefault();event.stopPropagation();openPfs()};
-      }
-    }
-    return result;
-  };
-  document.querySelectorAll('#sidebar .film-launch').forEach(node=>node.remove());
-  document.querySelectorAll('#sidebar #filmShowOpen').forEach(node=>node.remove());
-  const oldDashboardPackage=document.querySelector('#sidebar .dashboard-card[data-mode="package"]');
-  if(oldDashboardPackage){
-    oldDashboardPackage.dataset.mode='pfs';
-    oldDashboardPackage.innerHTML='<b>Product Film Studio</b><small>Produktfilm, Inszenierungen und Keyframes gestalten.</small>';
-    oldDashboardPackage.onclick=event=>{event.preventDefault();event.stopPropagation();openPfs()};
-  }
-
-  // Ensure the native intro lane is always a dedicated locked track.
-  function hardenFilmTrackBeforeRender(){
-    if(!Array.isArray(state.tracks))return null;
-    let track=state.tracks.find(item=>item.id===FILM_TRACK_ID||item.kind==='film')||null;
-    if(!track&&state.filmStudio?.intro?.enabled){
-      track={id:FILM_TRACK_ID,name:'Produktfilm · Native 3D',kind:'film',height:46,volume:1,muted:false,solo:false,locked:true,collapsed:false,visible:true};
-      state.tracks.unshift(track);
-    }
-    if(track){
-      track.id=FILM_TRACK_ID;
-      track.kind='film';
-      track.name='Produktfilm · Native 3D';
-      track.locked=true;
-      track.visible=true;
-      track.collapsed=!!track.collapsed;
-      track.height=Math.max(32,Number(track.height)||46);
-    }
-    if(state.filmStudio?.intro)state.filmStudio.intro.trackHidden=false;
-    return track;
-  }
-
-  function lockedLaneRect(){
-    const row=document.querySelector('#trackArea .track-row[data-track-id="'+FILM_TRACK_ID+'"]');
-    if(!row)return null;
-    const rect=row.getBoundingClientRect();
-    return rect.width>0&&rect.height>0?rect:null;
-  }
-  function pointerInsideLockedLane(event){
-    const rect=lockedLaneRect();
-    return !!rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)&&
-      event.clientX>=rect.left&&event.clientX<=rect.right&&
-      event.clientY>=rect.top&&event.clientY<=rect.bottom;
-  }
-
-  function lockLaneDom(){
-    const track=hardenFilmTrackBeforeRender();
-    const hidden=false;
-    const label=document.querySelector('#trackLabels [data-track-id="'+FILM_TRACK_ID+'"]');
-    const row=document.querySelector('#trackArea .track-row[data-track-id="'+FILM_TRACK_ID+'"]');
-    for(const node of [label,row].filter(Boolean)){
-      node.classList.add('lumen-film-track-locked');
-      node.setAttribute('aria-disabled','true');
-      node.setAttribute('aria-readonly','true');
-      node.setAttribute('title','Automatisch verwaltete Produktfilmspur · Nur Anzeige · Bearbeitung ausschließlich im PFS');
-      node.style.filter='grayscale(1)';
-      node.style.opacity='.58';
-      node.style.display=hidden?'none':'';
-      node.style.cursor='not-allowed';
-      node.style.pointerEvents='none';
-      node.querySelectorAll('button,.track-tool,.clip,input,[draggable="true"]').forEach(child=>{
-        child.disabled=true;
-        child.draggable=false;
-        child.setAttribute('aria-disabled','true');
-        child.style.pointerEvents='none';
-        child.style.cursor='not-allowed';
-      });
-    }
-    if(row){
-      row.style.backgroundColor='#292d2e';
-      row.style.position='relative';
-      row.style.overflow='hidden';
-      row.querySelectorAll('.film-intro-clip').forEach(old=>{
-        // Replace the former clickable button with a passive visual marker.
-        // Replacing it removes its click/double-click handlers completely.
-        if(old.tagName!=='DIV'||old.classList.contains('clip')){
-          const inert=document.createElement('div');
-          inert.className='film-intro-clip';
-          inert.style.cssText=old.style.cssText;
-          inert.textContent=old.textContent||'PRODUCT FILM · NATIVE 3D';
-          inert.title='Automatisch verwalteter Produktfilm · Bearbeitung ausschließlich im PFS';
-          old.replaceWith(inert);
-          old=inert;
-        }
-        old.classList.remove('clip','selected');
-        old.removeAttribute('tabindex');
-        old.setAttribute('aria-hidden','true');
-        old.style.pointerEvents='none';
-        old.style.cursor='not-allowed';
-        old.style.userSelect='none';
-        old.style.filter='grayscale(1)';
-        old.style.opacity='.62';
-      });
-      // Explicit overlay across the entire track row, including empty time range.
-      if(!row.querySelector(':scope > .lumen-film-lock-overlay')){
-        const overlay=document.createElement('div');
-        overlay.className='lumen-film-lock-overlay';
-        overlay.setAttribute('aria-hidden','true');
-        overlay.textContent='AUTOMATISCH VERWALTET · GESPERRT';
-        row.append(overlay);
-      }
-    }
-    // The optional hide controls contradicted the requirement that the lane
-    // always remain visible and visibly locked.
-    document.getElementById('filmNativeTrackVisibilityControl')?.remove();
-    document.getElementById('filmNativeTrackVisibilitySidebar')?.closest('label')?.remove();
-    const oldVisibility=document.getElementById('filmNativeTrackVisibility');
-    if(oldVisibility)oldVisibility.closest('label')?.remove();
-    return track;
-  }
-
-  hardenFilmTrackBeforeRender();
-  const previousRenderTimelinePfsFinal=renderTimeline;
-  renderTimeline=function(...args){
-    hardenFilmTrackBeforeRender();
-    const result=previousRenderTimelinePfsFinal.apply(this,args);
-    lockLaneDom();
-    return result;
-  };
-
-  // Guard all track-level actions as well as the normal track assignment helper.
-  const previousTrackActionPfsFinal=trackAction;
-  trackAction=function(id,action,...args){
-    const track=state.tracks?.find(item=>item.id===id);
-    if(id===FILM_TRACK_ID||track?.kind==='film'){toast(LOCK_MESSAGE);return}
-    return previousTrackActionPfsFinal.call(this,id,action,...args);
-  };
-  const previousDeleteTrackPfsFinal=deleteTrack;
-  deleteTrack=function(id,...args){
-    const track=state.tracks?.find(item=>item.id===id);
-    if(id===FILM_TRACK_ID||track?.kind==='film'){toast(LOCK_MESSAGE);return}
-    return previousDeleteTrackPfsFinal.call(this,id,...args);
-  };
-  const previousDuplicateTrackPfsFinal=duplicateTrack;
-  duplicateTrack=function(id,...args){
-    const track=state.tracks?.find(item=>item.id===id);
-    if(id===FILM_TRACK_ID||track?.kind==='film'){toast(LOCK_MESSAGE);return}
-    return previousDuplicateTrackPfsFinal.call(this,id,...args);
-  };
-  const previousRenameTrackPfsFinal=renameTrack;
-  renameTrack=function(id,...args){
-    const track=state.tracks?.find(item=>item.id===id);
-    if(id===FILM_TRACK_ID||track?.kind==='film'){toast(LOCK_MESSAGE);return}
-    return previousRenameTrackPfsFinal.call(this,id,...args);
-  };
-  const previousSetTrackPfsFinal=setTrackLegacy;
-  setTrackLegacy=function(item,kind,track,...args){
-    if(track?.id===FILM_TRACK_ID||track?.kind==='film'||item?.kind==='film'||kind==='film'){
-      toast(LOCK_MESSAGE);return false;
-    }
-    return previousSetTrackPfsFinal.call(this,item,kind,track,...args);
-  };
-
-  // If a normal clip is dragged vertically into the locked lane, cancel the
-  // entire drag and restore every selected clip to its exact starting values.
-  // This complements the lane's visual/pointer lock and closes the gap where a
-  // clip could still be moved horizontally while hovering over the locked row.
-  let protectedDrag=null;
-  function makeDragSnapshot(node){
-    const primaryKind=node.dataset.kind;
-    const primaryId=node.dataset.id;
-    const primaryKey=primaryKind+'|'+primaryId;
-    const keys=[...(state.timelineSelection||[])];
-    if(!keys.includes(primaryKey))keys.push(primaryKey);
-    const snapshots=[];
-    for(const key of keys){
-      const [kind,id]=String(key).split('|');
-      const item=trackForKey(key);
-      if(!item)continue;
-      const clipNode=document.querySelector('#trackArea .clip[data-kind="'+kind+'"][data-id="'+CSS.escape(String(id))+'"]');
-      snapshots.push({
-        kind,id,item,
-        start:item.start,duration:item.duration,trackId:item.trackId,track:item.track,
-        sourceOffset:item.sourceOffset,mediaDuration:item.mediaDuration,time:item.time,
-        parent:clipNode?.parentElement||null,
-        left:clipNode?.style.left||'',width:clipNode?.style.width||'',top:clipNode?.style.top||''
-      });
-    }
-    return snapshots;
-  }
-  function restoreProtectedDrag(){
-    if(!protectedDrag)return;
-    for(const snap of protectedDrag.snapshots){
-      const item=snap.item;
-      for(const field of ['start','duration','trackId','track','sourceOffset','mediaDuration','time']){
-        if(snap[field]===undefined)delete item[field];else item[field]=snap[field];
-      }
-      const node=document.querySelector('#trackArea .clip[data-kind="'+snap.kind+'"][data-id="'+CSS.escape(String(snap.id))+'"]');
-      if(node){
-        if(snap.parent&&node.parentElement!==snap.parent)snap.parent.append(node);
-        node.style.left=snap.left;
-        node.style.width=snap.width;
-        node.style.top=snap.top;
-        node.dataset.trackId=snap.trackId||'';
-      }
-    }
-  }
-  window.addEventListener('pointerdown',event=>{
-    const node=event.target?.closest?.('#trackArea .clip[data-kind][data-id]:not(.film-intro-clip)');
-    if(!node||event.button!==0)return;
-    protectedDrag={pointerId:event.pointerId,snapshots:makeDragSnapshot(node),blocked:false};
-  },false);
-  window.addEventListener('pointermove',event=>{
-    if(!protectedDrag||event.pointerId!==protectedDrag.pointerId)return;
-    if(protectedDrag.blocked){event.preventDefault();event.stopImmediatePropagation();return}
-    if(pointerInsideLockedLane(event)){
-      restoreProtectedDrag();
-      protectedDrag.blocked=true;
-      event.preventDefault();event.stopImmediatePropagation();
-      try{toast(LOCK_MESSAGE)}catch{}
-    }
-  },true);
-  window.addEventListener('pointerup',event=>{
-    if(!protectedDrag||event.pointerId!==protectedDrag.pointerId)return;
-    if(protectedDrag.blocked)restoreProtectedDrag();
-    protectedDrag=null;
-  },true);
-  window.addEventListener('pointercancel',event=>{
-    if(!protectedDrag||event.pointerId!==protectedDrag.pointerId)return;
-    if(protectedDrag.blocked)restoreProtectedDrag();
-    protectedDrag=null;
-  },true);
-
-  // Block every direct interaction or native drag/drop over the full vertical
-  // and horizontal bounds of the lane, regardless of the actual event target.
-  document.addEventListener('pointerdown',event=>{
-    if(!pointerInsideLockedLane(event))return;
-    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-  },true);
-  ['dragenter','dragover','drop'].forEach(type=>document.addEventListener(type,event=>{
-    if(!pointerInsideLockedLane(event))return;
-    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-    if(event.dataTransfer)event.dataTransfer.dropEffect='none';
-    if(type==='drop')try{toast(LOCK_MESSAGE)}catch{}
-  },true));
-
-  // Make lane enforcement persistent across timeline re-renders/imports.
-  const trackArea=document.getElementById('trackArea');
-  const trackLabels=document.getElementById('trackLabels');
-  const laneObserver=new MutationObserver(()=>lockLaneDom());
-  if(trackArea)laneObserver.observe(trackArea,{childList:true,subtree:true});
-  if(trackLabels)laneObserver.observe(trackLabels,{childList:true,subtree:true});
-  lockLaneDom();
-
-  const style=document.createElement('style');
-  style.id='lumen-pfs-immutable-lane-final';
-  style.textContent=`
-    #trackLabels [data-track-id="${FILM_TRACK_ID}"],
-    #trackArea .track-row[data-track-id="${FILM_TRACK_ID}"]{
-      filter:grayscale(1)!important;background:#292d2e!important;opacity:.62!important;
-      cursor:not-allowed!important;pointer-events:none!important;user-select:none!important;
-    }
-    #trackLabels [data-track-id="${FILM_TRACK_ID}"]{color:#a1a8a7!important}
-    #trackArea .track-row[data-track-id="${FILM_TRACK_ID}"]{position:relative!important;overflow:hidden!important}
-    #trackArea .track-row[data-track-id="${FILM_TRACK_ID}"] .film-intro-clip{
-      pointer-events:none!important;user-select:none!important;filter:grayscale(1)!important;opacity:.62!important
-    }
-    #trackArea .track-row[data-track-id="${FILM_TRACK_ID}"]>.lumen-film-lock-overlay{
-      position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
-      pointer-events:none;user-select:none;
-      background:repeating-linear-gradient(135deg,#24282966 0 8px,#33383966 8px 16px);
-      color:#c0c5c3;font:700 8px/1 Inter,Arial,sans-serif;letter-spacing:.15em;text-shadow:0 1px 2px #000
-    }
-    .nav button[data-mode="pfs"]{font-weight:700;letter-spacing:.08em}
-  `;
-  document.head.append(style);
-  syncPfsTab();
-})();
-
-</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
 :root{--left-width:220px;--right-width:255px;--left-split-width:6px;--right-split-width:6px;--timeline-height:218px}
 body{min-width:720px}
@@ -428,7 +90,7 @@ body.export-busy #cancelVideoRender{pointer-events:auto;opacity:1}
 .timeline-snap-guide-label{position:absolute;top:13px;left:5px;padding:3px 6px;border:1px solid #a98d52;border-radius:4px;background:#1a1b1b;color:#f5dfa8;font:10px/1.2 system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px #0008;}
 .clip.snap-active{outline:2px solid #f0c96d!important;box-shadow:0 0 0 2px #f0c96d33,0 0 12px #f0c96d55!important;}
 </style>
-<style>.clip.camera-key{top:13px!important;height:18px!important;min-width:14px!important;padding:0!important;border:0!important;background:transparent!important;color:#f2d394!important;overflow:visible!important;font-size:17px!important;line-height:18px!important;cursor:grab!important;text-shadow:0 0 7px #f0c568aa}.clip.camera-key.selected{outline:none!important;color:#fff0bf!important;text-shadow:0 0 10px #f3d37e}.clip.camera-key .clip-trim{display:none!important}.track-label[data-track-id="camera-main"]{border-left:2px solid #c7a969}</style><style>.ambience-preset-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:6px 0 10px}.ambience-preset-grid .chip{width:100%;text-align:left;justify-content:flex-start;min-height:34px}.ambience-preset-grid .chip:disabled{opacity:.55;cursor:progress}.music-preset-grid,.sound-preset-grid{max-height:300px;overflow-y:auto;padding-right:3px;overscroll-behavior:contain}.music-preset-grid .chip,.sound-preset-grid .chip{white-space:normal;line-height:1.25}.clip.audio .clip-trim{width:11px;background:#d9bd7aee;box-shadow:0 0 0 1px #17191c88}</style>
+<style>.clip.camera-key{top:13px!important;height:18px!important;min-width:14px!important;padding:0!important;border:0!important;background:transparent!important;color:#f2d394!important;overflow:visible!important;font-size:17px!important;line-height:18px!important;cursor:grab!important;text-shadow:0 0 7px #f0c568aa}.clip.camera-key.selected{outline:none!important;color:#fff0bf!important;text-shadow:0 0 10px #f3d37e}.clip.camera-key .clip-trim{display:none!important}.track-label[data-track-id="camera-main"]{border-left:2px solid #c7a969}</style><style>.ambience-preset-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:6px 0 10px}.ambience-preset-grid .chip{width:100%;text-align:left;justify-content:flex-start;min-height:34px}.ambience-preset-grid .chip:disabled{opacity:.55;cursor:progress}.clip.audio .clip-trim{width:11px;background:#d9bd7aee;box-shadow:0 0 0 1px #17191c88}</style>
 <style id="lumen-billboard-timeline-refinements">
 .lumen-bb-object-settings{margin:12px 0 16px;padding:10px;border:1px solid #343b3d;border-radius:7px;background:linear-gradient(145deg,#171c1f,#111517)}
 .lumen-bb-object-settings .category:first-child{margin-top:0}
@@ -848,8 +510,8 @@ productCanvas.addEventListener('click',event=>{if(state.mode!=='package'||state.
 function renderNav(){ $$('.nav button[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));const m=state.mode,isEffects=['effects','show','render'].includes(m);productCanvas.classList.toggle('active',!isEffects);canvas.classList.toggle('active',isEffects);$('#webglError').classList.toggle('hidden',!lastThreeError||(isEffects?lastThreeError.category==='particle':lastThreeError.category!=='particle'));$('#envBtn').textContent=`Umgebung: ${state.env}`;$('#envBtn').classList.toggle('hidden',!['effects','show','render'].includes(m));$('#resetView').classList.toggle('hidden',m==='package'||!['billboard','effects','show','render'].includes(m));const title=m==='effects'?'FEUERWERK · GPU-PARTIKEL':m==='show'?'SHOW-EDITOR · MASTER-SZENE':m==='render'?'RENDER · MP4 / PNG':m==='billboard'?'DESIGNSTUDIO · 3D-WERBETAFEL':m==='package'?'DESIGNSTUDIO · VERPACKUNG':'DESIGNSTUDIO · PRODUKTVORSCHAU';$('#viewLabel').textContent=title;$('#canvasCaption').textContent=isEffects?'Master-Show / deterministische Timeline':m==='billboard'?'3D-Display / animierte Grafikfläche':m==='package'?'Designstudio / Verpackungsansicht':m==='overview'?'Projektübersicht / Arbeitsbereiche':'Designstudio / Produktansicht';$('#modeNote').textContent=isEffects?'Digitale Lichtsimulation · visuelle Effekte ohne technische Pyrotechnik':m==='billboard'?'Virtuelles Displaydesign · Video und Text auf echtem 3D-Gehäuse':m==='overview'?'Projektstatus · Schnellzugriff auf Arbeitsbereiche':'Echtes interaktives 3D-Modell · dekorative Außenansicht';$('#canvasRight').textContent='ZIEHEN ZUM DREHEN · SCROLLEN ZUM ZOOMEN';$('#simHud').classList.toggle('hidden',!['effects','show','render'].includes(m)||!state.showPerf);updateBillboardSurface()}
 function renderSidebar(){const m=state.mode,side=$('#sidebar');if(m==='overview'){side.innerHTML=`<div class="section-title">PROJEKTÜBERSICHT</div><div class="description">${esc(state.name)} · Projekt v${state.projectVersion}</div><div class="dashboard-stat"><span>Feuerwerk-Clips</span><b>${state.clips.length}</b></div><div class="dashboard-stat"><span>Audioelemente</span><b>${state.audioClips?.length||0}</b></div><div class="dashboard-stat"><span>Displayebenen</span><b>${state.billboard.layers.length}</b></div><div class="dashboard-grid"><button class="dashboard-card" data-mode="product"><b>Produktstudio</b><small>3D-Form, Material und Präsentation weitergestalten.</small></button><button class="dashboard-card" data-mode="package"><b>Verpackungsstudio</b><small>Seiten, Typografie und Designebenen bearbeiten.</small></button><button class="dashboard-card" data-mode="billboard"><b>3D-Werbetafel</b><small>Displaygehäuse, Grafik und Textanimationen.</small></button><button class="dashboard-card" data-mode="effects"><b>Feuerwerk</b><small>${effectDefinitions.length} visuelle Effektfamilien öffnen.</small></button><button class="dashboard-card" data-mode="show"><b>Show-Editor</b><small>Effekte, Sound und Displayinhalte auf einer Masterzeit.</small></button><button class="dashboard-card" data-mode="render"><b>Render & Export</b><small>PNG-Standbild oder MP4-Show exportieren.</small></button></div><div class="footer-hint">Letzte Projekte und Renderings werden ergänzt, sobald mehrere Projektdateien verwaltet werden.</div>`}else if(m==='product'){side.innerHTML=`<div class="section-title">Projektassets <button class="small-action" id="newProduct">＋ Neu</button></div><input class="search" placeholder="⌕  Assets durchsuchen"><div class="category">Produktvorlage</div>${[['Etui','Premium-Produktbox','box'],['Sortiment','Mehrteiliges Set','box'],['Zylinder','Dekorative Form','line']].map(([n,d,c])=>`<button class="library-card ${state.product.shape===n?'selected':''}" data-shape="${n}"><span class="swatch ${c}"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="category">Materialien</div>${Object.keys(surfaceMap).map(x=>`<button class="library-card ${state.product.finish===x?'selected':''}" data-finish="${x}"><span class="swatch box"></span><span><b>${x}</b><small>PBR-Oberfläche</small></span></button>`).join('')}<div class="category">Präsentation</div>${[['product','Nur Produkt'],['package','Nur Verpackung'],['together','Produkt + Verpackung']].map(([v,l])=>`<button class="library-card ${state.arrangement===v?'selected':''}" data-arrangement="${v}"><span class="swatch line"></span><span><b>${l}</b><small>3D-Anordnung</small></span></button>`).join('')}<div class="footer-hint">Dekorative Produktmodelle und grafische Markenpräsentation.</div>`}
 else if(m==='package'){const layers=pageLayers();side.innerHTML=`<div class="section-title">Verpackungsseiten <span class="subtle">6 Flächen</span></div>${['Vorderseite','Rückseite','Linke Seite','Rechte Seite','Oberseite','Unterseite'].map(x=>`<button class="library-card ${state.pack.side===x?'selected':''}" data-side="${x}"><span class="swatch box"></span><span><b>${x}</b><small>${(state.pack.layersByPage?.[x]||[]).length} Gestaltungsebenen</small></span></button>`).join('')}<div class="section-title" style="margin-top:16px">Gestaltungselemente</div><div class="chip-row"><button class="chip" data-add-layer="text">＋ Text</button><button class="chip" data-add-layer="shape">＋ Form</button><button class="chip" data-add-layer="line">＋ Linie</button><button class="chip" data-add-layer="frame">＋ Rahmen</button><button class="chip" data-add-layer="fill">＋ Farbfläche</button><button class="chip" data-add-layer="pattern">＋ Muster</button><button class="chip" id="importImage">＋ Bild / Logo</button><input id="imageFile" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></div><div class="category">${esc(state.pack.side)} · Ebenen</div>${layers.length?layers.map((l,n)=>`<button class="library-card ${l.id===state.pack.selectedLayerId?'selected':''}" data-layer-select="${esc(l.id)}"><span class="swatch line"></span><span><b>${esc(l.name||l.type)}</b><small>${esc(l.type)}${l.locked?' · gesperrt':''}</small></span><span class="mini-plus">${l.visible===false?'◌':'●'}</span></button>`).join(''):'<div class="empty-help">Füge Text, Formen oder ein eigenes Bild hinzu.</div>'}<div class="category">Designstil</div><div class="chip-row">${['Botanisch','Geometrisch','Minimal','Kosmisch'].map(x=>`<button class="chip ${state.pack.style===x?'active':''}" data-style="${x}">${x}</button>`).join('')}</div>`}
-else if(m==='billboard'){side.innerHTML=`<div class="section-title">3D-WERBETAFEL</div><div class="description">Echte Gehäusegeometrie · Grafiktextur direkt auf dem Display</div><div class="file-row"><button class="chip" id="bbAddText">＋ Text</button><button class="chip" id="bbAddShape">＋ Form</button><button class="chip" id="bbImportImage">＋ Grafik</button><button class="chip" id="bbImportVideo">＋ Video</button><input id="bbImageInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><input id="billboardVideoInput" class="hidden" type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv"></div><div class="category">ANIMATIONSEBENEN · ${state.billboard.layers.length}</div>${state.billboard.layers.map(l=>`<div class="billboard-layer"><button class="layer-name" data-bb-layer="${esc(l.id)}">${esc(l.name)}</button><button class="layer-flag" data-bb-visible="${esc(l.id)}">${l.visible?'●':'◌'}</button><button class="layer-flag" data-bb-delete="${esc(l.id)}">×</button></div>`).join('')}<div class="category">DISPLAYMATERIAL</div><div class="field"><label>Material</label><select id="bbScreenMode">${['LED-Wand','Hochauflösend','Mattiert','Hochglanz','Mehrteilig'].map(v=>`<option ${state.billboard.screenMode===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Leuchtdichte</label><input id="bbBrightnessSide" type="range" min=".1" max="4" step=".05" value="${state.billboard.brightness}"></div><div class="render-note">${state.billboard.videoName?`Video: ${esc(state.billboard.videoName)} · Browsercodec geprüft`:'Videoimport: MP4/WebM/OGV, 12 MB pro Clip. Dekodierung hängt vom Browser ab.'}</div>`}else if(m==='show'){side.innerHTML=`<div class="section-title">SHOW-EDITOR · AUDIO</div><div class="description">Web Audio · synchron zur gemeinsamen Timeline</div><div class="field"><label>Masterlautstärke <output id="masterVolumeOut">${Math.round(state.masterVolume*100)}%</output></label><input id="masterVolume" type="range" min="0" max="1" step=".01" value="${state.masterVolume}"></div><div class="field"><label>Importspur</label><select id="audioTrackSelect"><option value="3">Soundeffekte</option><option value="4">Musik</option><option value="5">Umgebungston</option></select></div><button class="chip" id="importAudio">＋ WAV / MP3 / OGG / M4A importieren</button><input id="audioImport" class="hidden" type="file" accept="audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.wav,.mp3,.ogg,.m4a,.aac,.flac"><div class="category">MUSIK · VORLAGEN</div><div class="ambience-preset-grid music-preset-grid">${Object.entries(MUSIC_AUDIO_PRESETS).map(([id,preset])=>`<button class="chip" data-music-preset="${id}">${preset.label}</button>`).join('')}</div><div class="render-note">Musikvorlagen werden aus MP3-Dateien neben der index.html geladen und direkt in die Musikspur eingefügt.</div><div class="category">SOUNDVORLAGEN · DATEIEN</div><div class="ambience-preset-grid sound-preset-grid">${Object.entries(SOUND_AUDIO_PRESETS).map(([id,preset])=>`<button class="chip" data-sound-preset="${id}">${preset.label}</button>`).join('')}</div><div class="render-note">Diese Sounddateien werden in die Soundeffektspur eingefügt. Position und Lautstärke lassen sich anschließend in der Timeline anpassen.</div><div class="category">UMGEBUNGSGERÄUSCHE · VORLAGEN</div><div class="ambience-preset-grid"><button class="chip" data-ambience-preset="Nighttime_Near_Town">Nighttime Near Town</button><button class="chip" data-ambience-preset="Wild_Life_Forest">Wild Life Forest</button><button class="chip" data-ambience-preset="Wind_farmland">Wind Farmland</button></div><div class="render-note">Vorlagen werden aus MP3-Dateien neben der index.html geladen und als Audioclips in die Umgebungston-Spur eingefügt.</div><div class="category">SYNTHETISCHE SOUND-EFFEKTE</div><div class="chip-row"><button class="chip" data-sound="burst">Burst</button><button class="chip" data-sound="willow">Willow</button><button class="chip" data-sound="crackle">Crackle</button><button class="chip" data-sound="whistle">Whistle</button><button class="chip" data-sound="sparkle">Sparkle</button></div><div class="category">AUDIOCLIPS · ${state.audioClips.length}</div>${state.audioClips.map(c=>`<div class="billboard-layer"><button class="layer-name" data-audio-select="${esc(c.id)}">${esc(c.name)}</button><span class="subtle">${fmt(c.start)} · ${fmt(c.duration)}</span><button class="layer-flag" data-audio-delete="${esc(c.id)}">×</button></div>`).join('')||'<div class="empty-help">Importiere eigenes Audio oder setze einen generierten Soundeffekt auf die Mastertimeline.</div>'}<div class="render-note">Musik wird nur aus importierten, eigenen oder lizenzierten Dateien verwendet.</div>`}else if(m==='render'){side.innerHTML=`<div class="section-title">MP4-Exportstudio</div><div class="description">Auflösung, Bildrate, Qualität, Audio und Zeitbereich findest du im Exportpanel rechts.</div><div class="render-note">Offline-Frames · H.264 / AAC · WebCodecs + Mediabunny</div>`}else{const categories=[...new Set(effectDefinitions.map(d=>d[2]))];side.innerHTML=`<div class="section-title">3D-Effektbibliothek <button class="small-action" id="addClipSide">＋ Clip</button></div><input class="search" id="effectSearch" placeholder="⌕  Effekte suchen"><div class="field"><label>Kategorie</label><select id="effectFilter"><option value="Alle">Alle Effekte</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select></div>${state.favorites.length?`<div class="category">★ FAVORITEN</div><div class="chip-row">${state.favorites.map(n=>`<button class="chip" data-preview="${n}">${n}</button>`).join('')}</div>`:''}<div class="category">VORSCHAU · KLICKEN, ＋ ZUM TIMELINE-CLIP</div>${effectDefinitions.map(([n,d,c])=>`<div class="effect-entry" data-entry="${n}" data-category="${c}"><button class="library-card ${previewType===n?'selected':''}" data-preview="${n}"><img class="effect-thumb" data-thumb="${n}" alt="" src="${effectThumbs[n]||''}"><span><b>${n}</b><small>${d}</small></span></button><button class="effect-action ${state.favorites.includes(n)?'fav':''}" data-favorite="${n}" title="Favorit umschalten">${state.favorites.includes(n)?'★':'☆'}</button><button class="effect-action" data-add-effect="${n}" title="Zur Timeline hinzufügen">＋</button></div>`).join('')}<div class="footer-hint">GPU-basierte räumliche Lichtsimulation · Gestaltung ohne reale technische Parameter.</div>`}
-side.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{state.product.shape=b.dataset.shape;state.arrangement='product';changed()});side.querySelectorAll('[data-finish]').forEach(b=>b.onclick=()=>{state.product.finish=b.dataset.finish;changed()});side.querySelectorAll('[data-arrangement]').forEach(b=>b.onclick=()=>{state.arrangement=b.dataset.arrangement;changed()});side.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{state.pack.side=b.dataset.side;state.pack.selectedLayerId=pageLayers().at(-1)?.id||null;changed(false)});side.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{state.pack.style=b.dataset.style;changed(false)});side.querySelectorAll('[data-layer-select]').forEach(b=>b.onclick=()=>{state.pack.selectedLayerId=b.dataset.layerSelect;renderInspector()});side.querySelectorAll('[data-add-layer]').forEach(b=>b.onclick=()=>addDesignLayer(b.dataset.addLayer));side.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>{previewType=b.dataset.preview;previewStartedAt=performance.now();state.mode='effects';state.playing=false;$('#playBtn').textContent='▶';renderAll()});side.querySelectorAll('[data-add-effect]').forEach(b=>b.onclick=()=>addClip(b.dataset.addEffect));side.querySelectorAll('[data-favorite]').forEach(b=>b.onclick=()=>{const name=b.dataset.favorite;state.favorites=state.favorites.includes(name)?state.favorites.filter(v=>v!==name):[...state.favorites,name].slice(-40);changed(false)});$('#importImage')?.addEventListener('click',()=>$('#imageFile').click());$('#imageFile')?.addEventListener('change',e=>{importArtwork(e.target.files?.[0]);e.target.value=''});$('#addClipSide')?.addEventListener('click',()=>addClip('Aurora'));$('#newProduct')?.addEventListener('click',()=>{state.product={...initial.product,name:'Neues Designobjekt'};changed();toast('Neues Designobjekt angelegt')});const filterEffects=()=>{const query=($('#effectSearch')?.value||'').toLowerCase(),category=$('#effectFilter')?.value||'Alle';side.querySelectorAll('[data-entry]').forEach(row=>row.classList.toggle('hidden',!row.dataset.entry.toLowerCase().includes(query)&&!row.querySelector('small')?.textContent.toLowerCase().includes(query)||category!=='Alle'&&row.dataset.category!==category))};$('#effectSearch')?.addEventListener('input',filterEffects);$('#effectFilter')?.addEventListener('change',filterEffects);if((m==='effects'||m==='show')&&typeof ensureEffectThumbnails==='function')requestAnimationFrame(()=>ensureEffectThumbnails());side.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;state.playing=false;stopTimelineAudio();previewType=null;renderAll()});side.querySelectorAll('[data-bb-layer]').forEach(b=>b.onclick=()=>{state.billboard.selectedLayerId=b.dataset.bbLayer;renderInspector()});side.querySelectorAll('[data-bb-visible]').forEach(b=>b.onclick=()=>{const l=state.billboard.layers.find(x=>x.id===b.dataset.bbVisible);if(l)l.visible=!l.visible;changed(false)});side.querySelectorAll('[data-bb-delete]').forEach(b=>b.onclick=()=>deleteBillboardLayer(b.dataset.bbDelete));side.querySelectorAll('[data-audio-select]').forEach(b=>b.onclick=()=>{state.selectedAudio=b.dataset.audioSelect;renderInspector()});side.querySelectorAll('[data-audio-delete]').forEach(b=>b.onclick=()=>{state.audioClips=state.audioClips.filter(c=>c.id!==b.dataset.audioDelete);audioBufferCache.delete(b.dataset.audioDelete);changed(false)});side.querySelectorAll('[data-sound]').forEach(b=>b.onclick=()=>addSynthClip(b.dataset.sound,+($('#audioTrackSelect')?.value||3)));$('#bbAddText')?.addEventListener('click',()=>addBillboardLayer('text'));$('#bbAddShape')?.addEventListener('click',()=>addBillboardLayer('shape'));$('#bbImportImage')?.addEventListener('click',()=>$('#bbImageInput').click());$('#bbImageInput')?.addEventListener('change',e=>importBillboardImage(e.target.files?.[0]));$('#bbImportVideo')?.addEventListener('click',()=>$('#billboardVideoInput').click());$('#billboardVideoInput')?.addEventListener('change',e=>{importBillboardVideo(e.target.files?.[0]);e.target.value=''});$('#importAudio')?.addEventListener('click',()=>$('#audioImport').click());$('#audioImport')?.addEventListener('change',async e=>{const file=e.target.files?.[0];try{await importAudioFile(file,+($('#audioTrackSelect')?.value||3))}catch(error){console.error('Lumen Studio audio import failed',error);toast('Audioimport fehlgeschlagen: '+(error?.message||'Unbekannter Fehler'))}finally{e.target.value=''}});side.querySelectorAll('[data-ambience-preset]').forEach(button=>button.addEventListener('click',()=>loadAmbiencePreset(button.dataset.ambiencePreset,button)));side.querySelectorAll('[data-music-preset]').forEach(button=>button.addEventListener('click',()=>loadLibraryAudioPreset(MUSIC_AUDIO_PRESETS,button.dataset.musicPreset,button,4,'Musikvorlage')));side.querySelectorAll('[data-sound-preset]').forEach(button=>button.addEventListener('click',()=>loadLibraryAudioPreset(SOUND_AUDIO_PRESETS,button.dataset.soundPreset,button,3,'Soundvorlage')));$('#masterVolume')?.addEventListener('input',e=>{state.masterVolume=+e.target.value;if(audioMaster)audioMaster.gain.value=state.masterVolume;$('#masterVolumeOut').textContent=Math.round(state.masterVolume*100)+'%';changed(false)});$('#bbScreenMode')?.addEventListener('change',e=>{state.billboard.screenMode=e.target.value;changed(false)});$('#bbBrightnessSide')?.addEventListener('input',e=>{state.billboard.brightness=+e.target.value;updateBillboardSurface();changed(false)});$('#startVideoRender')?.addEventListener('click',startVideoRender);$('#exportStill')?.addEventListener('click',exportCurrentStill);if(['effects','show','render'].includes(m)&&typeof ensureEffectThumbnails==='function')requestAnimationFrame(()=>ensureEffectThumbnails());}
+else if(m==='billboard'){side.innerHTML=`<div class="section-title">3D-WERBETAFEL</div><div class="description">Echte Gehäusegeometrie · Grafiktextur direkt auf dem Display</div><div class="file-row"><button class="chip" id="bbAddText">＋ Text</button><button class="chip" id="bbAddShape">＋ Form</button><button class="chip" id="bbImportImage">＋ Grafik</button><button class="chip" id="bbImportVideo">＋ Video</button><input id="bbImageInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><input id="billboardVideoInput" class="hidden" type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv"></div><div class="category">ANIMATIONSEBENEN · ${state.billboard.layers.length}</div>${state.billboard.layers.map(l=>`<div class="billboard-layer"><button class="layer-name" data-bb-layer="${esc(l.id)}">${esc(l.name)}</button><button class="layer-flag" data-bb-visible="${esc(l.id)}">${l.visible?'●':'◌'}</button><button class="layer-flag" data-bb-delete="${esc(l.id)}">×</button></div>`).join('')}<div class="category">DISPLAYMATERIAL</div><div class="field"><label>Material</label><select id="bbScreenMode">${['LED-Wand','Hochauflösend','Mattiert','Hochglanz','Mehrteilig'].map(v=>`<option ${state.billboard.screenMode===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Leuchtdichte</label><input id="bbBrightnessSide" type="range" min=".1" max="4" step=".05" value="${state.billboard.brightness}"></div><div class="render-note">${state.billboard.videoName?`Video: ${esc(state.billboard.videoName)} · Browsercodec geprüft`:'Videoimport: MP4/WebM/OGV, 12 MB pro Clip. Dekodierung hängt vom Browser ab.'}</div>`}else if(m==='show'){side.innerHTML=`<div class="section-title">SHOW-EDITOR · AUDIO</div><div class="description">Web Audio · synchron zur gemeinsamen Timeline</div><div class="field"><label>Masterlautstärke <output id="masterVolumeOut">${Math.round(state.masterVolume*100)}%</output></label><input id="masterVolume" type="range" min="0" max="1" step=".01" value="${state.masterVolume}"></div><div class="field"><label>Importspur</label><select id="audioTrackSelect"><option value="3">Soundeffekte</option><option value="4">Musik</option><option value="5">Umgebungston</option></select></div><button class="chip" id="importAudio">＋ WAV / MP3 / OGG / M4A importieren</button><input id="audioImport" class="hidden" type="file" accept="audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.wav,.mp3,.ogg,.m4a,.aac,.flac"><div class="category">UMGEBUNGSGERÄUSCHE · VORLAGEN</div><div class="ambience-preset-grid"><button class="chip" data-ambience-preset="Nighttime_Near_Town">Nighttime Near Town</button><button class="chip" data-ambience-preset="Wild_Life_Forest">Wild Life Forest</button><button class="chip" data-ambience-preset="Wind_farmland">Wind Farmland</button></div><div class="render-note">Vorlagen werden aus MP3-Dateien neben der index.html geladen und als Audioclips in die Umgebungston-Spur eingefügt.</div><div class="category">SYNTHETISCHE SOUND-EFFEKTE</div><div class="chip-row"><button class="chip" data-sound="burst">Burst</button><button class="chip" data-sound="willow">Willow</button><button class="chip" data-sound="crackle">Crackle</button><button class="chip" data-sound="whistle">Whistle</button><button class="chip" data-sound="sparkle">Sparkle</button></div><div class="category">AUDIOCLIPS · ${state.audioClips.length}</div>${state.audioClips.map(c=>`<div class="billboard-layer"><button class="layer-name" data-audio-select="${esc(c.id)}">${esc(c.name)}</button><span class="subtle">${fmt(c.start)} · ${fmt(c.duration)}</span><button class="layer-flag" data-audio-delete="${esc(c.id)}">×</button></div>`).join('')||'<div class="empty-help">Importiere eigenes Audio oder setze einen generierten Soundeffekt auf die Mastertimeline.</div>'}<div class="render-note">Musik wird nur aus importierten, eigenen oder lizenzierten Dateien verwendet.</div>`}else if(m==='render'){side.innerHTML=`<div class="section-title">MP4-Exportstudio</div><div class="description">Auflösung, Bildrate, Qualität, Audio und Zeitbereich findest du im Exportpanel rechts.</div><div class="render-note">Offline-Frames · H.264 / AAC · WebCodecs + Mediabunny</div>`}else{const categories=[...new Set(effectDefinitions.map(d=>d[2]))];side.innerHTML=`<div class="section-title">3D-Effektbibliothek <button class="small-action" id="addClipSide">＋ Clip</button></div><input class="search" id="effectSearch" placeholder="⌕  Effekte suchen"><div class="field"><label>Kategorie</label><select id="effectFilter"><option value="Alle">Alle Effekte</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select></div>${state.favorites.length?`<div class="category">★ FAVORITEN</div><div class="chip-row">${state.favorites.map(n=>`<button class="chip" data-preview="${n}">${n}</button>`).join('')}</div>`:''}<div class="category">VORSCHAU · KLICKEN, ＋ ZUM TIMELINE-CLIP</div>${effectDefinitions.map(([n,d,c])=>`<div class="effect-entry" data-entry="${n}" data-category="${c}"><button class="library-card ${previewType===n?'selected':''}" data-preview="${n}"><img class="effect-thumb" data-thumb="${n}" alt="" src="${effectThumbs[n]||''}"><span><b>${n}</b><small>${d}</small></span></button><button class="effect-action ${state.favorites.includes(n)?'fav':''}" data-favorite="${n}" title="Favorit umschalten">${state.favorites.includes(n)?'★':'☆'}</button><button class="effect-action" data-add-effect="${n}" title="Zur Timeline hinzufügen">＋</button></div>`).join('')}<div class="footer-hint">GPU-basierte räumliche Lichtsimulation · Gestaltung ohne reale technische Parameter.</div>`}
+side.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{state.product.shape=b.dataset.shape;state.arrangement='product';changed()});side.querySelectorAll('[data-finish]').forEach(b=>b.onclick=()=>{state.product.finish=b.dataset.finish;changed()});side.querySelectorAll('[data-arrangement]').forEach(b=>b.onclick=()=>{state.arrangement=b.dataset.arrangement;changed()});side.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{state.pack.side=b.dataset.side;state.pack.selectedLayerId=pageLayers().at(-1)?.id||null;changed(false)});side.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{state.pack.style=b.dataset.style;changed(false)});side.querySelectorAll('[data-layer-select]').forEach(b=>b.onclick=()=>{state.pack.selectedLayerId=b.dataset.layerSelect;renderInspector()});side.querySelectorAll('[data-add-layer]').forEach(b=>b.onclick=()=>addDesignLayer(b.dataset.addLayer));side.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>{previewType=b.dataset.preview;previewStartedAt=performance.now();state.mode='effects';state.playing=false;$('#playBtn').textContent='▶';renderAll()});side.querySelectorAll('[data-add-effect]').forEach(b=>b.onclick=()=>addClip(b.dataset.addEffect));side.querySelectorAll('[data-favorite]').forEach(b=>b.onclick=()=>{const name=b.dataset.favorite;state.favorites=state.favorites.includes(name)?state.favorites.filter(v=>v!==name):[...state.favorites,name].slice(-40);changed(false)});$('#importImage')?.addEventListener('click',()=>$('#imageFile').click());$('#imageFile')?.addEventListener('change',e=>{importArtwork(e.target.files?.[0]);e.target.value=''});$('#addClipSide')?.addEventListener('click',()=>addClip('Aurora'));$('#newProduct')?.addEventListener('click',()=>{state.product={...initial.product,name:'Neues Designobjekt'};changed();toast('Neues Designobjekt angelegt')});const filterEffects=()=>{const query=($('#effectSearch')?.value||'').toLowerCase(),category=$('#effectFilter')?.value||'Alle';side.querySelectorAll('[data-entry]').forEach(row=>row.classList.toggle('hidden',!row.dataset.entry.toLowerCase().includes(query)&&!row.querySelector('small')?.textContent.toLowerCase().includes(query)||category!=='Alle'&&row.dataset.category!==category))};$('#effectSearch')?.addEventListener('input',filterEffects);$('#effectFilter')?.addEventListener('change',filterEffects);if((m==='effects'||m==='show')&&typeof ensureEffectThumbnails==='function')requestAnimationFrame(()=>ensureEffectThumbnails());side.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;state.playing=false;stopTimelineAudio();previewType=null;renderAll()});side.querySelectorAll('[data-bb-layer]').forEach(b=>b.onclick=()=>{state.billboard.selectedLayerId=b.dataset.bbLayer;renderInspector()});side.querySelectorAll('[data-bb-visible]').forEach(b=>b.onclick=()=>{const l=state.billboard.layers.find(x=>x.id===b.dataset.bbVisible);if(l)l.visible=!l.visible;changed(false)});side.querySelectorAll('[data-bb-delete]').forEach(b=>b.onclick=()=>deleteBillboardLayer(b.dataset.bbDelete));side.querySelectorAll('[data-audio-select]').forEach(b=>b.onclick=()=>{state.selectedAudio=b.dataset.audioSelect;renderInspector()});side.querySelectorAll('[data-audio-delete]').forEach(b=>b.onclick=()=>{state.audioClips=state.audioClips.filter(c=>c.id!==b.dataset.audioDelete);audioBufferCache.delete(b.dataset.audioDelete);changed(false)});side.querySelectorAll('[data-sound]').forEach(b=>b.onclick=()=>addSynthClip(b.dataset.sound,+($('#audioTrackSelect')?.value||3)));$('#bbAddText')?.addEventListener('click',()=>addBillboardLayer('text'));$('#bbAddShape')?.addEventListener('click',()=>addBillboardLayer('shape'));$('#bbImportImage')?.addEventListener('click',()=>$('#bbImageInput').click());$('#bbImageInput')?.addEventListener('change',e=>importBillboardImage(e.target.files?.[0]));$('#bbImportVideo')?.addEventListener('click',()=>$('#billboardVideoInput').click());$('#billboardVideoInput')?.addEventListener('change',e=>{importBillboardVideo(e.target.files?.[0]);e.target.value=''});$('#importAudio')?.addEventListener('click',()=>$('#audioImport').click());$('#audioImport')?.addEventListener('change',async e=>{const file=e.target.files?.[0];try{await importAudioFile(file,+($('#audioTrackSelect')?.value||3))}catch(error){console.error('Lumen Studio audio import failed',error);toast('Audioimport fehlgeschlagen: '+(error?.message||'Unbekannter Fehler'))}finally{e.target.value=''}});side.querySelectorAll('[data-ambience-preset]').forEach(button=>button.addEventListener('click',()=>loadAmbiencePreset(button.dataset.ambiencePreset,button)));$('#masterVolume')?.addEventListener('input',e=>{state.masterVolume=+e.target.value;if(audioMaster)audioMaster.gain.value=state.masterVolume;$('#masterVolumeOut').textContent=Math.round(state.masterVolume*100)+'%';changed(false)});$('#bbScreenMode')?.addEventListener('change',e=>{state.billboard.screenMode=e.target.value;changed(false)});$('#bbBrightnessSide')?.addEventListener('input',e=>{state.billboard.brightness=+e.target.value;updateBillboardSurface();changed(false)});$('#startVideoRender')?.addEventListener('click',startVideoRender);$('#exportStill')?.addEventListener('click',exportCurrentStill);if(['effects','show','render'].includes(m)&&typeof ensureEffectThumbnails==='function')requestAnimationFrame(()=>ensureEffectThumbnails());}
 function rangeField(label,key,val,min,max,step='0.01',suffix=''){return `<div class="field"><label>${label}<output id="out_${key}">${Number(val).toFixed(step==='1'?0:2)}${suffix}</output></label><input id="${key}" type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`}
 function renderEffectInspector(i,sel){if(!sel){i.innerHTML=`<div class="heading">3D-Effektstudio</div><div class="description">Wähle einen Timeline-Clip zum Bearbeiten. Ein Klick in der Bibliothek startet eine Vorschau; ＋ erstellt einen Clip.</div><button class="btn primary" id="insAdd">＋ Effektclip hinzufügen</button><hr class="separator"><div class="section-title">Simulation</div><div class="field"><label>Qualität</label><select id="qualitySelect"><option value="AUTO" ${state.autoQuality?'selected':''}>Automatisch · ${qualityNow}</option><option value="PREVIEW" ${!state.autoQuality&&state.quality==='PREVIEW'?'selected':''}>PREVIEW</option><option value="HIGH" ${!state.autoQuality&&state.quality==='HIGH'?'selected':''}>HIGH</option><option value="ULTRA" ${!state.autoQuality&&state.quality==='ULTRA'?'selected':''}>ULTRA</option></select></div><div class="field"><label>Horizont</label><input id="horizonLevel" type="range" min="-1.5" max="1.5" step="0.05" value="${state.horizon}"></div><div class="field"><label>Umgebung</label><select id="effectEnvironment">${['Nacht (tiefschwarz)','Nacht (blau)','Landschaft','Seeufer','Stadtsilhouette','Testumgebung'].map(v=>`<option ${state.env===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="chip-row"><button class="chip ${state.showPerf?'active':''}" id="perfToggle">${state.showPerf?'Leistungsanzeige an':'Leistungsanzeige aus'}</button><button class="chip" id="effectCameraReset">Kamera zentrieren</button></div>`;$('#insAdd').onclick=()=>addClip(previewType||'Peony');bindSimulationControls();return}i.innerHTML=`<div class="heading">${esc(sel.title)}</div><div class="description">3D-Partikelclip · Seed ${sel.seed} · Timeline-Spur ${sel.track+1}</div><div class="field"><label>Effektfamilie</label><select id="clipType">${effectDefinitions.map(([n])=>`<option ${sel.type===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="two"><div class="field"><label>Hauptfarbe</label><input id="clipColor" type="color" value="${sel.color}"></div><div class="field"><label>Nebenfarbe</label><input id="clipSecondary" type="color" value="${sel.secondary}"></div></div><div class="two"><div class="field"><label>Akzentfarbe</label><input id="clipAccent" type="color" value="${sel.accent}"></div><button class="chip ${sel.multicolor?'active':''}" id="multiToggle">${sel.multicolor?'Mehrfarbig an':'Mehrfarbig aus'}</button></div><div class="section-title">Erscheinungsbild</div>${rangeField('Partikelgröße','size',sel.size,.2,2.4)}${rangeField('Partikeldichte','density',sel.density,.2,2.4)}${rangeField('Leuchtkraft','glow',sel.glow,0,3)}${rangeField('Bloom','bloom',sel.bloom,0,2)}${rangeField('Transparenz','opacity',sel.opacity,.1,1)}${rangeField('Schweiflänge','trail',sel.trail,0,3)}${rangeField('Schweifhelligkeit','trailBrightness',sel.trailBrightness,0,2)}${rangeField('Nachleuchten','afterglow',sel.afterglow,.25,3)}${rangeField('Farbvariation','colorVariation',sel.colorVariation,0,1)}${rangeField('Ausbreitung','spread',sel.spread,.2,2.5)}${rangeField('Symmetrie','symmetry',sel.symmetry,0,1)}${rangeField('Unregelmäßigkeit','irregularity',sel.irregularity,0,1)}<hr class="separator"><div class="section-title">Bewegung</div>${rangeField('Fallbewegung','gravity',sel.gravity,0,2)}${rangeField('Verblassen','fade',sel.fade,.2,3)}${rangeField('Partikeltempo','speed',sel.speed,.2,2.5)}${rangeField('Bewegungsvariation','motionVariation',sel.motionVariation,0,1)}<hr class="separator"><div class="two"><div class="field"><label>Start · Sekunde</label><input id="clipStart" type="number" min="0" max="240" step="0.1" value="${sel.start.toFixed(1)}"></div><div class="field"><label>Dauer · Sekunde</label><input id="clipDuration" type="number" min="0.5" max="60" step="0.1" value="${sel.duration.toFixed(1)}"></div></div><div class="field"><label>Spur</label><select id="clipTrack">${[0,1,2].map(v=>`<option value="${v}" ${sel.track===v?'selected':''}>${['Effekte A','Effekte B','Effekte C'][v]}</option>`).join('')}</select></div><div class="section-title">Virtuelle Platzierung · nur Darstellung</div><div class="field"><label>Größenklasse</label><select id="clipSizeClass">${['XS','S','M','L','XL','XXL'].map(v=>`<option ${sel.sizeClass===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Kaliber für automatische Soundwahl</label><select id="clipCaliber">${[['auto','Automatisch aus Größenklasse'],['20','20 mm'],['25','25 mm'],['30','30 mm'],['40','40 mm'],['50','50 mm'],['60','60 mm'],['75','75 mm'],['100','100 mm']].map(([v,l])=>`<option value="${v}" ${String(sel.caliber??'auto')===v?'selected':''}>${l}</option>`).join('')}</select><div class="render-note">Die Automatik nutzt Kaliber und Effektart. Die passende MP3-Datei wird direkt neben index.html geladen.</div></div><div class="section-title">3D-Platzierung · direkt im Vorschaubild</div><div class="render-note">Ziehe das Bombenrohr am Fuß, um es am Boden zu verschieben. Der goldene Doppelpfeil verändert die Höhe, der Ring die Drehung und der seitliche Griff die Neigung. Die Änderungen wirken sofort auf den ausgewählten Feuerwerkskörper.</div><div class="transform-readout" id="fireworkTransformReadout">X ${Number(sel.x||0).toFixed(2)} · Y ${Number(sel.y||0).toFixed(2)} · Z ${Number(sel.z||0).toFixed(2)}<br>Drehung ${Number(sel.yaw||0).toFixed(1)}° · Neigung ${Number(sel.pitch||0).toFixed(1)}°</div><div class="section-title">Sound am Feuerwerkseffekt</div><div class="field"><label>Soundauswahl</label><select id="clipSound">${[['auto','Automatisch · Effekt + Kaliber'],['crackling','Crackling'],['bang_large','Großer Knall'],['bang_small','Kleiner Knall'],['bang_middle','Mittlerer Knall'],['huge_bang','Riesiger Knall'],['none','Kein Sound']].map(([v,l])=>`<option value="${v}" ${sel.sound===v?'selected':''}>${l}</option>`).join('')}</select><div id="fireworkSoundHint" class="render-note"></div></div><div class="chip-row"><button class="chip" id="previewFireworkSound">▶ Sound testen</button></div>${rangeField('Soundpegel','soundVolume',sel.soundVolume??.24,0,1,'.01')}<div class="chip-row"><button class="chip" id="resetEffect">Effekt zurücksetzen</button><button class="chip" id="effectCameraReset">Kamera zentrieren</button></div><hr class="separator"><div class="section-title">Simulation</div><div class="field"><label>Qualität</label><select id="qualitySelect"><option value="AUTO" ${state.autoQuality?'selected':''}>Automatisch · ${qualityNow}</option><option value="PREVIEW" ${!state.autoQuality&&state.quality==='PREVIEW'?'selected':''}>PREVIEW</option><option value="HIGH" ${!state.autoQuality&&state.quality==='HIGH'?'selected':''}>HIGH</option><option value="ULTRA" ${!state.autoQuality&&state.quality==='ULTRA'?'selected':''}>ULTRA</option></select></div><div class="field"><label>Horizont</label><input id="horizonLevel" type="range" min="-1.5" max="1.5" step="0.05" value="${state.horizon}"></div><div class="field"><label>Umgebung</label><select id="effectEnvironment">${['Nacht (tiefschwarz)','Nacht (blau)','Landschaft','Seeufer','Stadtsilhouette','Testumgebung'].map(v=>`<option ${state.env===v?'selected':''}>${v}</option>`).join('')}</select></div><button class="chip ${state.showPerf?'active':''}" id="perfToggle">${state.showPerf?'Leistungsanzeige an':'Leistungsanzeige aus'}</button>`;$('#clipColor').oninput=e=>{sel.color=e.target.value;sel.palette[0]=sel.color;changed(false)};$('#clipSecondary').oninput=e=>{sel.secondary=e.target.value;sel.palette[1]=sel.secondary;changed(false)};$('#clipAccent').oninput=e=>{sel.accent=e.target.value;sel.palette[2]=sel.accent;changed(false)};$('#clipType').onchange=e=>{sel.type=e.target.value;sel.title=e.target.value;sel.color=colors[sel.type]||sel.color;sel.palette[0]=sel.color;updateFireworkSoundHint(sel);changed(false)};$('#multiToggle').onclick=()=>{sel.multicolor=!sel.multicolor;changed(false)};i.querySelectorAll('[data-key]').forEach(el=>{const key=el.dataset.key;el.oninput=e=>{sel[key]=+e.target.value;const out=i.querySelector('#out_'+key);if(out)out.textContent=sel[key].toFixed(2);changed(false)}});$('#clipStart').onchange=e=>{sel.start=Math.max(0,+e.target.value||0);if(!state.playing)state.playhead=sel.start+Math.min(sel.duration*.5,1.4);changed(false)};$('#clipDuration').onchange=e=>{sel.duration=Math.max(.5,+e.target.value||.5);if(!state.playing)state.playhead=sel.start+Math.min(sel.duration*.5,1.4);changed(false)};$('#clipTrack').onchange=e=>{sel.track=+e.target.value;changed(false)};$('#clipSizeClass').onchange=e=>{sel.sizeClass=e.target.value;const multipliers={XS:.55,S:.75,M:1,L:1.3,XL:1.65,XXL:2};sel.size=multipliers[sel.sizeClass];updateFireworkSoundHint(sel);changed(false)};$('#clipCaliber').onchange=e=>{sel.caliber=e.target.value;updateFireworkSoundHint(sel);changed(false)};$('#clipSound').onchange=e=>{sel.sound=e.target.value;updateFireworkSoundHint(sel);changed(false)};$('#previewFireworkSound').onclick=()=>previewFireworkAtlasSound(sel);updateFireworkSoundHint(sel);$('#resetEffect').onclick=()=>{const fresh=makeClip(sel.type,sel.id,{start:sel.start,duration:sel.duration,track:sel.track,seed:sel.seed});Object.assign(sel,fresh);state.playhead=sel.start+Math.min(sel.duration*.5,1.4);changed(false)};bindSimulationControls()}
 function bindSimulationControls(){const q=$('#qualitySelect');if(q)q.onchange=e=>{if(e.target.value==='AUTO'){state.autoQuality=true;qualityChangedAt=performance.now();changed(false)}else{state.autoQuality=false;state.quality=e.target.value;setQuality(e.target.value,false);changed(false)}};const env=$('#effectEnvironment');if(env)env.onchange=e=>{state.env=e.target.value;updateEffectEnvironment();changed(false)};const horizon=$('#horizonLevel');if(horizon)horizon.oninput=e=>{state.horizon=+e.target.value;updateEffectEnvironment();changed(false)};$('#perfToggle')?.addEventListener('click',()=>{state.showPerf=!state.showPerf;changed(false)});$('#hudToggle')?.addEventListener('click',()=>{state.showPerf=false;changed(false)});$('#effectCameraReset')?.addEventListener('click',()=>{if(effectCamera&&effectOrbit){effectCamera.position.set(0,.15,12);effectCamera.fov=54;effectCamera.updateProjectionMatrix();effectOrbit.target.set(0,0,0);effectOrbit.update();state.effectCamera={position:effectCamera.position.toArray(),target:effectOrbit.target.toArray(),fov:effectCamera.fov};save(true)}})}
@@ -1230,24 +892,6 @@ const AMBIENCE_AUDIO_PRESETS={
  Wild_Life_Forest:{file:'Wild_Life_Forest.mp3',label:'Wild Life Forest'},
  Wind_farmland:{file:'Wind_farmland.mp3',label:'Wind Farmland'}
 };
-const MUSIC_AUDIO_PRESETS={
- Business_Commercial:{file:'Business_Commercial.mp3',label:'Business Commercial'},
- Cinematic_Instrumental:{file:'Cinematic Instrumental.mp3',label:'Cinematic Instrumental'},
- Classical_Violin_Elegant:{file:'Classical_Violin_Elegant.mp3',label:'Classical Violin Elegant'},
- Cosmic_Ambient:{file:'Cosmic_Ambient.mp3',label:'Cosmic Ambient'},
- Epic_EDM_Action:{file:'Epic_EDM_Action.mp3',label:'Epic EDM Action'},
- High_Impact_Beats:{file:'High_Impact_Beats.mp3',label:'High Impact Beats'},
- Movie_Music_Adventure:{file:'Movie_Music_Adventure.mp3',label:'Movie Music Adventure'},
- Positive_Corporate_Background:{file:'Positive_Corporate_Background.mp3',label:'Positive Corporate Background'},
- relaxing_background:{file:'relaxing_background.mp3',label:'Relaxing Background'},
- Rising_Panic_Tension:{file:'Rising_Panic_Tension.mp3',label:'Rising Panic Tension'},
- Slow_Lo_Fi_Beat:{file:'Slow_Lo-Fi_Beat.mp3',label:'Slow Lo-Fi Beat'}
-};
-const SOUND_AUDIO_PRESETS={
- cinematic_sounds:{file:'cinematic_sounds.mp3',label:'Cinematic Sounds'},
- cheering:{file:'cheering.mp3',label:'Cheering'},
- rocket_sound:{file:'rocket_sound.mp3',label:'Rocket Sound'}
-};
 function blobAsDataURL(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error('Datei konnte nicht gelesen werden.'));reader.readAsDataURL(blob)})}
 function audioTrackForLegacyIndex(index){const tracks=state.tracks.filter(t=>t.kind==='audio');const position=Math.max(0,Math.min(tracks.length-1,Math.round(Number(index||3)-3)));return tracks[position]||tracks[0]||null}
 async function addAudioBlobToProject(blob,name,trackIndex=3){
@@ -1278,26 +922,6 @@ async function loadAmbiencePreset(presetId,button){
   await addAudioBlobToProject(blob,preset.file,5);
  }catch(error){console.error('Ambient preset load failed',error);toast('Umgebungsvorlage konnte nicht geladen werden: '+(error?.message||'Unbekannter Fehler'))}
  finally{if(button){button.disabled=false;button.textContent=preset.label}}
-}
-async function loadLibraryAudioPreset(presetCollection,presetId,button,trackIndex,categoryLabel){
- const preset=presetCollection?.[presetId];
- if(!preset)throw new Error('Unbekannte Audiovorlage.');
- const originalLabel=preset.label;
- if(button){button.disabled=true;button.textContent='Lädt …'}
- try{
-  const url=new URL('./'+preset.file,document.baseURI);
-  const response=await fetch(url.href,{cache:'force-cache'});
-  if(!response.ok)throw new Error(`${preset.file} nicht gefunden (HTTP ${response.status}). Dateiname und Groß-/Kleinschreibung in GitHub prüfen.`);
-  const blob=await response.blob();
-  if(!blob.size)throw new Error(`${preset.file} ist leer.`);
-  await addAudioBlobToProject(blob,preset.file,trackIndex);
-  toast(`${categoryLabel} hinzugefügt: ${originalLabel}`);
- }catch(error){
-  console.error(`${categoryLabel} preset load failed`,preset.file,error);
-  toast(`${categoryLabel} konnte nicht geladen werden: `+(error?.message||'Unbekannter Fehler'));
- }finally{
-  if(button){button.disabled=false;button.textContent=originalLabel}
- }
 }
 function ensureAudioContext(){if(!audioContext){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error('Web Audio API ist in diesem Browser nicht verfügbar.');audioContext=new Ctx();audioMaster=audioContext.createGain();audioMaster.gain.value=state.masterVolume;audioMaster.connect(audioContext.destination)}return audioContext}
 async function startLumenPlayback(){
@@ -4134,7 +3758,6 @@ function lumenOpenMediaOverview(){
   if(state.billboard?.videoData)add(state.billboard.videoName||'Werbetafelvideo','Video',state.billboard.videoData.length*.75,'Werbetafel-Video','Eingebettet');else if(state.billboard?.videoName)add(state.billboard.videoName,'Video',0,'Werbetafel-Video','Fehlt');
   for(const [id,path] of Object.entries(FIREWORK_SOUND_FILES||{}))add(path.split('/').pop()||id,'MP3 / Sound','–','Feuerwerkssound-Bibliothek','Externe Datei · GitHub Pages');
   const ambience=typeof AMBIENCE_AUDIO_PRESETS==='object'?AMBIENCE_AUDIO_PRESETS:{};for(const [name,value] of Object.entries(ambience)){const path=typeof value==='string'?value:(value?.file||value?.url||'');if(path)add(path.split('/').pop(), 'Umgebungston','–',name,'Externe Datei · GitHub Pages')}
-  for(const [category,presets] of [['Musikvorlage',MUSIC_AUDIO_PRESETS],['Soundvorlage',SOUND_AUDIO_PRESETS]])for(const [id,preset] of Object.entries(presets||{}))if(preset?.file)add(preset.file,'MP3 / Audio','–',category+' · '+preset.label,'Externe Datei · GitHub Pages');
   const total=rows.reduce((s,r)=>s+(typeof r.size==='number'?r.size:0),0),missing=rows.filter(r=>r.status==='Fehlt').length;
   const sum=modal.querySelector('#lumenMediaSummary');sum.innerHTML='<span>'+rows.length+' Medienreferenzen</span><span>'+lumenFormatBytes(total)+' eingebettete Daten</span><span>'+missing+' fehlend</span>';
   modal.querySelector('#lumenMediaRows').innerHTML=rows.length?rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(typeof r.size==='number'?lumenFormatBytes(r.size):r.size)+'</td><td>'+esc(r.usage)+'</td><td class="'+(r.status==='Fehlt'?'missing':'')+'">'+esc(r.status)+'</td></tr>').join(''):'<tr><td colspan="5">Keine Projektmedien vorhanden.</td></tr>';
@@ -5779,6 +5402,7 @@ document.head.append(lumenFilmFixStylesV9);
     const slug='filmthumb-'+String(p.name||'scene').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const route=typeof filmPresetPathSvg==='function'?filmPresetPathSvg(p):'M 12 54 Q 45 12 88 38';
     const name=String(p.name||'');
+    const productShape=String(state.product?.shape||'Etui');
     let motif='';
     if(/orbit|architectural/i.test(name))motif='<ellipse cx="78" cy="47" rx="54" ry="21" transform="rotate(-22 78 47)" fill="none" stroke="'+c2+'" stroke-opacity=".62" stroke-width="1.7" stroke-dasharray="5 3"/>';
     else if(/aurora/i.test(name))motif='<path d="M4 28 Q27 4 52 24 T104 20 T156 27 M0 38 Q27 14 54 34 T108 30 T160 37" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".35"/><path d="M0 29 Q27 7 52 25 T104 21 T160 28" fill="none" stroke="'+c1+'" stroke-width="2"/>';
@@ -5803,12 +5427,16 @@ document.head.append(lumenFilmFixStylesV9);
     else if(/sandstone/i.test(name))motif='<path d="M4 27Q44 8 81 27T156 27 M0 40Q43 21 82 40T160 40 M4 55Q44 36 81 55T156 55 M0 69Q43 50 82 69T160 69" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".55"/><path d="M12 78Q76 51 148 78" fill="none" stroke="'+c1+'" stroke-width="5" stroke-opacity=".28"/>';
     else if(/velvet/i.test(name))motif='<path d="M-5 18Q40 -2 82 20T165 19 M-5 72Q40 52 82 74T165 73" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".2"/>';
     else motif='<path d="M5 18Q42 2 80 20T155 18 M5 75Q42 58 80 75T155 75" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".42"/>';
+    const makeBox=(dx=0,dy=0,scale=1)=>'<g transform="translate('+dx+' '+dy+') scale('+scale+')"><polygon points="62,25 82,14 106,25 84,37" fill="'+c2+'" opacity=".9"/><polygon points="84,37 106,25 106,67 84,79" fill="'+c0+'"/><polygon points="62,25 84,37 84,79 62,67" fill="url(#'+slug+'-front)"/><path d="M67 31L80 38V72" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.2"/><path d="M89 42L101 35V62" fill="none" stroke="'+c2+'" stroke-opacity=".55" stroke-width="1.2"/><path d="M64 24L84 12L109 24" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2"/></g>';
+    let productArt=makeBox();
+    if(/zylinder/i.test(productShape))productArt='<g><path d="M68 28H100V69H68Z" fill="url(#'+slug+'-front)" stroke="#ffffff" stroke-opacity=".35"/><ellipse cx="84" cy="28" rx="16" ry="7" fill="'+c2+'" stroke="#ffffff" stroke-opacity=".52"/><path d="M68 48H100" stroke="#ffffff" stroke-opacity=".24"/><path d="M74 32V65" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/><ellipse cx="84" cy="69" rx="16" ry="7" fill="'+c0+'" stroke="#ffffff" stroke-opacity=".32"/></g>';
+    else if(/sortiment/i.test(productShape))productArt=makeBox(-3,24,.55)+makeBox(37,18,.55)+makeBox(77,24,.55);
     return '<svg viewBox="0 0 160 90" role="img" aria-label="'+filmEsc(name)+' – stilisierte Produkt- und Bewegungsansicht">'+
       '<defs><linearGradient id="'+slug+'-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c0+'"/><stop offset=".58" stop-color="'+c1+'"/><stop offset="1" stop-color="'+c0+'"/></linearGradient><linearGradient id="'+slug+'-front" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c2+'"/><stop offset=".45" stop-color="'+c1+'"/><stop offset="1" stop-color="'+c0+'"/></linearGradient><radialGradient id="'+slug+'-glow"><stop offset="0" stop-color="'+c2+'" stop-opacity=".45"/><stop offset="1" stop-color="'+c2+'" stop-opacity="0"/></radialGradient><filter id="'+slug+'-shadow"><feGaussianBlur stdDeviation="3"/></filter></defs>'+
       '<rect width="160" height="90" fill="url(#'+slug+'-bg)"/><ellipse cx="82" cy="49" rx="78" ry="47" fill="url(#'+slug+'-glow)"/>'+motif+
       '<path d="'+route+'" transform="translate(30 8)" fill="none" stroke="'+c2+'" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round" opacity=".72"/>'+
       '<ellipse cx="83" cy="79" rx="28" ry="5" fill="#000" opacity=".45" filter="url(#'+slug+'-shadow)"/>'+
-      '<g><polygon points="62,25 82,14 106,25 84,37" fill="'+c2+'" opacity=".9"/><polygon points="84,37 106,25 106,67 84,79" fill="'+c0+'"/><polygon points="62,25 84,37 84,79 62,67" fill="url(#'+slug+'-front)"/><path d="M67 31L80 38V72" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.2"/><path d="M89 42L101 35V62" fill="none" stroke="'+c2+'" stroke-opacity=".55" stroke-width="1.2"/><path d="M64 24L84 12L109 24" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2"/></g>'+
+      productArt+
       '<path d="M8 85H152" stroke="#ffffff" stroke-opacity=".16"/>'+
       '</svg>';
   }
@@ -6440,6 +6068,229 @@ document.head.append(lumenFilmFixStylesV9);
   if(filmOpen){const pfs=document.querySelector('.nav button[data-mode="pfs"]');document.querySelectorAll('.nav button[data-mode]').forEach(button=>button.classList.toggle('active',button===pfs));}
 
 })();
+/* Final PFS navigation, protected product-film lane, and key editing corrections. */
+;(() => {
+  'use strict';
+
+  const pfsTabFinal = document.querySelector('.nav button[data-mode="pfs"]');
+  const syncPfsTimelineFinal = () => {
+    const visible = ['billboard', 'effects', 'show', 'render'].includes(state.mode);
+    const app = document.querySelector('.app');
+    app?.classList.toggle('lumen-show-timeline-hidden', !visible);
+    const splitter = document.getElementById('timelineSplitter');
+    const timeline = document.querySelector('.app > .bottom');
+    splitter?.setAttribute('aria-hidden', String(!visible));
+    timeline?.setAttribute('aria-hidden', String(!visible));
+  };
+
+  if (pfsTabFinal) {
+    pfsTabFinal.textContent = 'Product Film Studio';
+    pfsTabFinal.title = 'Product Film Studio öffnen';
+    pfsTabFinal.setAttribute('aria-label', 'Product Film Studio öffnen');
+    pfsTabFinal.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (filmOpen) return;
+      state.playing = false;
+      try { stopTimelineAudio(); } catch {}
+      previewType = null;
+      filmOpenStudio('product');
+      const back = document.getElementById('filmBack');
+      if (back) { back.textContent = '← Zurück'; back.title = 'Studio schließen und zum vorherigen Menü zurückkehren'; }
+      document.querySelectorAll('.nav button[data-mode]').forEach(button => button.classList.toggle('active', button === pfsTabFinal));
+      pfsTabFinal.setAttribute('aria-current', 'page');
+      syncPfsTimelineFinal();
+    };
+  }
+
+  // Remove both legacy entry points from Product and Show; PFS owns this workflow.
+  const pfsBaseRenderSidebarFinal = renderSidebar;
+  renderSidebar = function (...args) {
+    const result = pfsBaseRenderSidebarFinal.apply(this, args);
+    const sidebar = document.getElementById('sidebar');
+    sidebar?.querySelectorAll('.film-launch, .film-show-card, .lumen-pfs-inline-note, #filmShowOpen').forEach(node => node.remove());
+    return result;
+  };
+
+  const ensureLockedFilmTrackFinal = () => {
+    const intro = state.filmStudio?.intro;
+    if (intro?.enabled && !state.tracks?.some(track => track.id === 'track-product-film' || track.kind === 'film')) {
+      state.tracks.unshift({ id: 'track-product-film', name: 'Produktfilm · Native 3D', kind: 'film', height: 46, volume: 1, muted: false, solo: false, locked: true, collapsed: false, visible: true });
+    }
+    const track = state.tracks?.find(item => item.id === 'track-product-film' || item.kind === 'film');
+    if (track) {
+      track.id = 'track-product-film';
+      track.kind = 'film';
+      track.locked = true;
+      track.name = track.name || 'Produktfilm · Native 3D';
+    }
+    return track;
+  };
+  const applyLockedFilmTrackFinal = () => {
+    const track = ensureLockedFilmTrackFinal();
+    if (!track) return;
+    const hidden = !!state.filmStudio?.intro?.trackHidden;
+    const nodes = [
+      document.querySelector('#trackLabels [data-track-id="track-product-film"]'),
+      document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]')
+    ].filter(Boolean);
+    for (const node of nodes) {
+      node.classList.add('lumen-film-track-locked');
+      node.setAttribute('aria-disabled', 'true');
+      node.title = 'Automatisch verwaltete Produktfilmspur · Bearbeitung ausschließlich im Product Film Studio';
+      node.style.filter = 'grayscale(1)';
+      node.style.opacity = hidden ? '0' : '.58';
+      node.style.display = hidden ? 'none' : '';
+      node.style.cursor = 'not-allowed';
+      node.style.pointerEvents = 'none';
+      node.querySelectorAll('button, .track-tool, .clip').forEach(child => {
+        child.setAttribute('aria-disabled', 'true');
+        child.style.pointerEvents = 'none';
+        child.style.cursor = 'not-allowed';
+      });
+    }
+    const row = document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]');
+    if (row) {
+      row.style.backgroundColor = '#292d2e';
+      row.querySelectorAll('.clip').forEach(clip => {
+        clip.setAttribute('aria-disabled', 'true');
+        clip.style.filter = 'grayscale(1)';
+        clip.style.opacity = '.42';
+        clip.style.pointerEvents = 'none';
+        clip.style.cursor = 'not-allowed';
+      });
+    }
+  };
+
+  // Rename/lock before timeline construction so the native lane is born locked.
+  const renderTimelineBeforeFilmLockFinal = renderTimeline;
+  renderTimeline = function (...args) {
+    ensureLockedFilmTrackFinal();
+    const result = renderTimelineBeforeFilmLockFinal.apply(this, args);
+    applyLockedFilmTrackFinal();
+    return result;
+  };
+  const filmTrackActionsBeforeFinal = trackAction;
+  trackAction = function (id, action, ...args) {
+    const track = state.tracks?.find(item => item.id === id);
+    if (track?.kind === 'film' || track?.id === 'track-product-film') return;
+    return filmTrackActionsBeforeFinal.call(this, id, action, ...args);
+  };
+  const deleteTrackBeforeFilmLockFinal = deleteTrack;
+  deleteTrack = function (id, ...args) {
+    const track = state.tracks?.find(item => item.id === id);
+    if (track?.kind === 'film' || track?.id === 'track-product-film') return;
+    return deleteTrackBeforeFilmLockFinal.call(this, id, ...args);
+  };
+
+  const trackAreaFinal = document.getElementById('trackArea');
+  const lockedFilmLanePointFinal = event => {
+    const row = document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]');
+    if (!row || !Number.isFinite(event.clientY)) return false;
+    const rect = row.getBoundingClientRect();
+    return event.clientY >= rect.top && event.clientY <= rect.bottom && event.clientX >= rect.left && event.clientX <= rect.right;
+  };
+  // The Show timeline starts a marquee on its scroll container before trackArea sees the event.
+  // Stop the event on document capture, then clear any earlier capture state defensively.
+  for (const type of ['pointerdown', 'dragenter', 'dragover', 'drop']) {
+    document.addEventListener(type, event => {
+      if (!lockedFilmLanePointFinal(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+      if (type === 'pointerdown') {
+        if (timelineMarqueeState) {
+          timelineMarqueeState.box?.remove();
+          timelineMarqueeState = null;
+        }
+        if (timelineScrubbing) { timelineScrubbing = false; scrubPointer = null; }
+      }
+      if (type === 'drop') toast('Die Produktfilmspur ist gesperrt. Bearbeitung nur im Product Film Studio.');
+    }, true);
+  }
+  if (trackAreaFinal) {
+    const filmLaneObserverFinal = new MutationObserver(applyLockedFilmTrackFinal);
+    filmLaneObserverFinal.observe(trackAreaFinal, { childList: true, subtree: true });
+    const labels = document.getElementById('trackLabels');
+    if (labels) filmLaneObserverFinal.observe(labels, { childList: true, subtree: true });
+  }
+
+  // Duplicate selected keyframes within valid duration bounds and avoid time collisions.
+  filmDuplicateSelectedKeys = function () {
+    const f = filmEnsureState();
+    const selected = (f.selectedKeys || []).map(id => {
+      const [trackId, keyId] = String(id).split('::');
+      const track = f.tracks.find(item => item.id === trackId);
+      const key = track?.keys.find(item => item.id === keyId);
+      return track && key ? { track, key, id: String(id) } : null;
+    }).filter(Boolean);
+    if (!selected.length) { toast('Wähle zuerst Keyframes aus.'); return; }
+    const grid = Math.max(.001, Number(f.snap) > 0 ? Number(f.snap) : 1 / Math.max(1, Number(f.export?.fps) || 30));
+    const minTime = Math.min(...selected.map(item => Number(item.key.time) || 0));
+    const maxTime = Math.max(...selected.map(item => Number(item.key.time) || 0));
+    const lower = -minTime, upper = f.duration - maxTime;
+    const preferred = (Number(f.playhead) || 0) - minTime;
+    const candidates = [];
+    for (let n = 1; n * grid <= upper + 1e-7; n++) candidates.push(n * grid);
+    for (let n = 1; -n * grid >= lower - 1e-7; n++) candidates.push(-n * grid);
+    candidates.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a);
+    const selectedIds = new Set(selected.map(item => item.id));
+    const validShift = shift => {
+      const targets = new Set();
+      for (const item of selected) {
+        const time = Number(filmSnap(item.key.time + shift).toFixed(5));
+        if (time < -1e-6 || time > f.duration + 1e-6) return false;
+        const token = item.track.id + '::' + time;
+        if (targets.has(token)) return false;
+        targets.add(token);
+        if (item.track.keys.some(key => !selectedIds.has(filmKeyId(item.track, key)) && Math.abs(Number(key.time) - time) < 1e-4)) return false;
+      }
+      return true;
+    };
+    const shift = candidates.find(validShift);
+    if (shift === undefined) { toast('Für diese Auswahl gibt es innerhalb der Laufzeit keinen freien Keyframe-Platz.'); return; }
+    const copies = [];
+    for (const item of selected) {
+      const key = { ...structuredClone(item.key), id: makeProjectId(), time: filmSnap(item.key.time + shift) };
+      item.track.keys.push(key);
+      item.track.keys.sort((a, b) => a.time - b.time);
+      copies.push(filmKeyId(item.track, key));
+    }
+    f.selectedKeys = copies;
+    f.selectedTrackId = selected[0].track.id;
+    filmCommit();
+    lumenSyncFilmKeyToolbar();
+  };
+
+  // The scene preview cards already show a product silhouette, visual treatment, palette, and camera path.
+  const pfsFixStyleFinal = document.createElement('style');
+  pfsFixStyleFinal.id = 'lumen-pfs-user-fixes';
+  pfsFixStyleFinal.textContent = `
+    .nav button[data-mode="pfs"]{white-space:nowrap;font-size:10px;padding-left:10px;padding-right:10px;color:#e3cea0;font-weight:650}
+    .nav button[data-mode="pfs"].active{color:#f5dc9b;border-bottom-color:#d0aa5d}
+    #trackLabels [data-track-id="track-product-film"],#trackArea .track-row[data-track-id="track-product-film"]{filter:grayscale(1)!important;background-color:#292d2e!important;opacity:.56!important;pointer-events:none!important;cursor:not-allowed!important}
+    #trackArea .track-row[data-track-id="track-product-film"]{position:relative!important;overflow:hidden!important}
+    #trackArea .track-row[data-track-id="track-product-film"]:after{content:"AUTOMATISCH VERWALTET · GESPERRT";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;background:repeating-linear-gradient(135deg,#24282966 0 8px,#33383966 8px 16px);color:#c0c5c3;font:700 8px/1 Inter,Arial,sans-serif;letter-spacing:.13em;text-shadow:0 1px 2px #000;z-index:8}
+  `;
+  document.head.append(pfsFixStyleFinal);
+
+  const filmOverlayFinal = document.getElementById('filmOverlay');
+  if (filmOverlayFinal) {
+    const pfsActiveObserverFinal = new MutationObserver(() => {
+      if (!filmOverlayFinal.classList.contains('hidden')) return;
+      pfsTabFinal?.setAttribute('aria-current', 'false');
+      document.querySelectorAll('.nav button[data-mode]').forEach(button => button.classList.toggle('active', button.dataset.mode === state.mode));
+      syncPfsTimelineFinal();
+    });
+    pfsActiveObserverFinal.observe(filmOverlayFinal, { attributes: true, attributeFilter: ['class'] });
+  }
+  syncPfsTimelineFinal();
+  ensureLockedFilmTrackFinal();
+  if (state.filmStudio?.intro?.enabled && ['effects', 'show', 'render'].includes(state.mode)) renderTimeline();
+  applyLockedFilmTrackFinal();
+})();
+
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
     border-width: 1px;
