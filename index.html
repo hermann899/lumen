@@ -2720,7 +2720,12 @@ filmStabilityStyle.textContent=`
 .film-preset-list .film-preset-card.is-active .film-route-preview,.film-compare-grid .film-preset-card.is-active .film-route-preview{border-color:#e8c879;box-shadow:0 0 12px #d5b87433}
 .film-preset-active-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #b99a5c;border-radius:20px;background:#44371f;color:#f6dfa5;font:700 8px/1.2 Inter,Segoe UI,Arial,sans-serif;letter-spacing:.1em}
 #filmStageHost>.stage{display:block!important;visibility:visible!important;opacity:1!important}
-#filmStageHost>.stage canvas{display:block!important;visibility:visible!important;opacity:1!important}
+/* The stage contains two WebGL canvases. Show only the product canvas in Film Studio.
+   Forcing every canvas to display:block put the inactive, black effects canvas above it. */
+#filmStageHost>.stage #productView{display:block!important;visibility:visible!important;opacity:1!important;z-index:1!important}
+#filmStageHost>.stage #effectView{display:none!important;visibility:hidden!important;opacity:0!important}
+#filmStageHost>.stage #productView.active{display:block!important}
+#filmStageHost>.stage #effectView.active{display:none!important}
 `;
 document.head.append(filmStabilityStyle);
 
