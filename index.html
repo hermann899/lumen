@@ -4723,6 +4723,262 @@ document.head.append(lumenFilmFixStylesV9);
   observer.observe(document.body,{childList:true,subtree:true});
 })();
 
+
+
+/* Lumen Studio: Product Film render parity + persistent billboard + contextual inspector. */
+(function installLumenProductParityAndBillboardContext(){
+  'use strict';
+
+  // 1) A cached film background must be re-attached even when its parameters did not change.
+  // updateEnvironment() can replace scene.background while the cached film texture remains valid.
+  const lumenOriginalFilmMakeBackground = filmMakeBackground;
+  filmMakeBackground = function(...args){
+    const result = lumenOriginalFilmMakeBackground.apply(this,args);
+    if(args[0] !== 'solid' && scene && filmBgTexture && scene.background !== filmBgTexture){
+      scene.background = filmBgTexture;
+    }
+    return result;
+  };
+
+  // 2) Keep the physical billboard in the shared show scene while editing effects/camera.
+  function lumenEnsureBillboardInShowScene(){
+    if(!billboardShowGroup || !effectScene) return;
+    const showMode = ['effects','show','render'].includes(state.mode);
+    if(showMode){
+      if(billboardShowGroup.parent !== effectScene) effectScene.add(billboardShowGroup);
+      billboardShowGroup.visible = true;
+      billboardShowGroup.updateWorldMatrix?.(true,true);
+    }else if(state.mode === 'billboard'){
+      billboardShowGroup.visible = false;
+    }
+  }
+  const lumenOriginalUpdateBillboardSurfaceParity = updateBillboardSurface;
+  updateBillboardSurface = function(...args){
+    const result = lumenOriginalUpdateBillboardSurface.apply(this,args);
+    lumenEnsureBillboardInShowScene();
+    return result;
+  };
+  const lumenOriginalUpdateEffectSceneParity = updateEffectScene;
+  updateEffectScene = function(...args){
+    const intro=state.filmStudio?.intro,track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    const introActive=!!intro?.enabled&&['effects','show','render'].includes(state.mode)&&track?.visible!==false&&Number(state.playhead)>=Math.max(0,Number(intro.start)||0)&&Number(state.playhead)<Math.max(0,Number(intro.start)||0)+Math.max(.1,Number(intro.duration)||8);
+    if(!introActive&&filmShowWasActive){try{filmRestoreBase()}catch(error){console.warn('Film intro pre-render restore:',error)}filmShowWasActive=false;lumenRestoreIntroRendererState();}
+    lumenEnsureBillboardInShowScene();
+    return lumenOriginalUpdateEffectSceneParity.apply(this,args);
+  };
+  const lumenOriginalRenderNavParity = renderNav;
+  renderNav = function(...args){
+    const result = lumenOriginalRenderNavParity.apply(this,args);
+    if(!['effects','show','render'].includes(state.mode)&&filmShowWasActive){try{filmRestoreBase()}catch(error){console.warn('Film intro navigation restore:',error)}filmShowWasActive=false;lumenRestoreIntroRendererState();}
+    lumenEnsureBillboardInShowScene();
+    return result;
+  };
+
+  // 3) Mirror the product renderer's full visual pipeline into the show renderer.
+  // The Product Film editor renders the shared scene directly. The Show must do the same;
+  // running the old post chain here changed exposure/background and made the intro too dark.
+  let lumenSavedIntroRendererState = null;
+  let lumenSavedIntroCameraAspect = null;
+  const lumenRendererProperties = [
+    'toneMapping','toneMappingExposure','outputColorSpace','localClippingEnabled',
+    'sortObjects','physicallyCorrectLights','useLegacyLights'
+  ];
+  function lumenCaptureRendererState(r){
+    if(!r) return null;
+    const snapshot = {properties:{},autoClear:r.autoClear,autoClearColor:r.autoClearColor,autoClearDepth:r.autoClearDepth,autoClearStencil:r.autoClearStencil};
+    for(const key of lumenRendererProperties){try{if(key in r)snapshot.properties[key]=r[key]}catch{}}
+    if(r.shadowMap)snapshot.shadowMap={enabled:r.shadowMap.enabled,type:r.shadowMap.type,autoUpdate:r.shadowMap.autoUpdate,needsUpdate:r.shadowMap.needsUpdate};
+    try{if(r.getClearColor)snapshot.clearColor=r.getClearColor(new THREE.Color()).clone();if(r.getClearAlpha)snapshot.clearAlpha=r.getClearAlpha()}catch{}
+    return snapshot;
+  }
+  function lumenCopyProductRendererState(){
+    if(!renderer||!effectRenderer)return;
+    if(!lumenSavedIntroRendererState)lumenSavedIntroRendererState=lumenCaptureRendererState(effectRenderer);
+    for(const key of lumenRendererProperties){
+      try{if(key in renderer && key in effectRenderer)effectRenderer[key]=renderer[key]}catch{}
+    }
+    if(renderer.shadowMap&&effectRenderer.shadowMap){
+      effectRenderer.shadowMap.enabled=renderer.shadowMap.enabled;
+      effectRenderer.shadowMap.type=renderer.shadowMap.type;
+      effectRenderer.shadowMap.autoUpdate=renderer.shadowMap.autoUpdate;
+      effectRenderer.shadowMap.needsUpdate=true;
+    }
+    try{if(renderer.getClearColor)effectRenderer.setClearColor(renderer.getClearColor(new THREE.Color()),renderer.getClearAlpha?.()??1)}catch{}
+    effectRenderer.autoClear=true;
+    effectRenderer.autoClearColor=true;
+    effectRenderer.autoClearDepth=true;
+    effectRenderer.autoClearStencil=true;
+  }
+  function lumenRestoreIntroRendererState(){
+    const r=effectRenderer,snapshot=lumenSavedIntroRendererState;
+    if(r&&snapshot){
+      for(const [key,value] of Object.entries(snapshot.properties||{})){try{r[key]=value}catch{}}
+      if(snapshot.shadowMap&&r.shadowMap){Object.assign(r.shadowMap,snapshot.shadowMap);r.shadowMap.needsUpdate=true}
+      if(snapshot.clearColor)try{r.setClearColor(snapshot.clearColor,snapshot.clearAlpha??1)}catch{}
+      r.autoClear=snapshot.autoClear;r.autoClearColor=snapshot.autoClearColor;r.autoClearDepth=snapshot.autoClearDepth;r.autoClearStencil=snapshot.autoClearStencil;
+    }
+    lumenSavedIntroRendererState=null;
+    if(camera&&Number.isFinite(lumenSavedIntroCameraAspect)&&lumenSavedIntroCameraAspect>0){
+      camera.aspect=lumenSavedIntroCameraAspect;camera.updateProjectionMatrix();
+    }
+    lumenSavedIntroCameraAspect=null;
+  }
+
+  // A transparent overlay keeps the existing transition choices without reprocessing
+  // (and therefore darkening) the product image itself.
+  let lumenIntroOverlayScene=null,lumenIntroOverlayMaterial=null,lumenIntroOverlayCamera=null;
+  function lumenEnsureIntroOverlay(){
+    if(lumenIntroOverlayMaterial||!THREE)return;
+    lumenIntroOverlayScene=new THREE.Scene();
+    lumenIntroOverlayCamera=new THREE.Camera();
+    lumenIntroOverlayMaterial=new THREE.ShaderMaterial({
+      transparent:true,depthTest:false,depthWrite:false,toneMapped:false,blending:THREE.NormalBlending,
+      uniforms:{uKind:{value:0},uProgress:{value:0},uIntensity:{value:0},uColor:{value:new THREE.Color('#f6d48b')},uDirection:{value:0},uTime:{value:0}},
+      vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.0,1.0);}',
+      fragmentShader:`precision highp float; varying vec2 vUv; uniform float uKind; uniform float uProgress; uniform float uIntensity; uniform vec3 uColor; uniform float uDirection; uniform float uTime;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        void main(){float p=clamp(uProgress,0.0,1.0);float r=length(vUv-vec2(.5));float a=0.0;float k=uKind;
+          if(k<.5) a=0.0;
+          else if(k<1.5) a=(1.0-smoothstep(.02,.85,p))*smoothstep(0.0,.07,p)*.58*uIntensity;
+          else if(k<2.5) a=(1.0-smoothstep(.02,.9,p))*smoothstep(0.0,.06,p)*.78*uIntensity;
+          else if(k<3.5) a=(1.0-smoothstep(.015,.13,abs(r-p*.82)))*smoothstep(.02,.18,p)*.8*uIntensity;
+          else if(k<4.5) a=smoothstep(.02,.98,p)*uIntensity;
+          else if(k<5.5){vec2 cell=fract(vUv*vec2(42.0,26.0))-.5;float n=hash(floor(vUv*vec2(42.0,26.0)));float d=length(cell);a=step(.82,n)*(1.0-smoothstep(.12,.25,d))*smoothstep(.02,.45,p)*.8*uIntensity;}
+          else if(k<6.5){float q=dot(vUv-vec2(.5),vec2(0.0,1.0));a=(1.0-smoothstep(.025,.11,abs(q-(p-.5))))*smoothstep(.0,.14,p)*.72*uIntensity;}
+          else if(k<7.5){float q=dot(vUv-vec2(.5),vec2(1.0,0.0));a=(1.0-smoothstep(.025,.11,abs(q-(p-.5))))*smoothstep(.0,.14,p)*.72*uIntensity;}
+          else if(k<8.5) a=(1.0-smoothstep(.018,.075,abs(r-p*.78)))*smoothstep(.0,.14,p)*.72*uIntensity;
+          else if(k<9.5) a=(1.0-smoothstep(.035,.2,abs(r-p*.86)))*.68*uIntensity;
+          else if(k<10.5){float n=hash(floor(vUv*vec2(18.0,12.0))+floor(uTime*9.0));a=(.12+n*.25)*smoothstep(.02,.72,p)*uIntensity;}
+          else if(k<11.5){float band=dot(vUv-vec2(.5),vec2(cos(uDirection),sin(uDirection)));a=(1.0-smoothstep(.02,.12,abs(band-(p-.5))))*smoothstep(.0,.16,p)*.62*uIntensity;}
+          else {float band=dot(vUv-vec2(.5),normalize(vec2(cos(uDirection),sin(uDirection))));a=(1.0-smoothstep(.018,.1,abs(band-(p-.5)*1.6)))*smoothstep(.0,.12,p)*.82*uIntensity;}
+          vec3 color=(k>3.5&&k<4.5)?vec3(0.0):uColor;gl_FragColor=vec4(color,clamp(a,0.0,.92));}`
+    });
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2),lumenIntroOverlayMaterial);
+    plane.frustumCulled=false;lumenIntroOverlayScene.add(plane);
+  }
+  function lumenRenderIntroTransition(local,intro){
+    if(!effectRenderer||!THREE)return;
+    const fs=filmEnsureState(),duration=Math.max(.1,Number(fs.duration)||Number(intro.duration)||8),len=filmClamp(Number(intro.transitionDuration)||.72,.15,4),start=Math.max(0,duration-len);
+    if(local<start)return;
+    const kind=typeof filmTransitionCode==='function'?filmTransitionCode(intro.transition):0;
+    if(!kind)return;
+    lumenEnsureIntroOverlay();
+    const progress=filmClamp((local-start)/len,0,1);
+    lumenIntroOverlayMaterial.uniforms.uKind.value=kind;
+    lumenIntroOverlayMaterial.uniforms.uProgress.value=progress;
+    lumenIntroOverlayMaterial.uniforms.uIntensity.value=filmClamp(Number(intro.transitionIntensity??.92),0,1.5);
+    lumenIntroOverlayMaterial.uniforms.uColor.value.set(intro.transitionColor||'#f6d48b');
+    lumenIntroOverlayMaterial.uniforms.uDirection.value=Number(intro.transitionDirection)||0;
+    lumenIntroOverlayMaterial.uniforms.uTime.value=local;
+    const previousAuto=effectRenderer.autoClear;
+    effectRenderer.autoClear=false;
+    try{effectRenderer.clearDepth();effectRenderer.render(lumenIntroOverlayScene,lumenIntroOverlayCamera)}
+    finally{effectRenderer.autoClear=previousAuto}
+  }
+
+  const lumenOriginalFilmRenderShowIntro = filmRenderShowIntro;
+  filmRenderShowIntro = function(){
+    const intro=state.filmStudio?.intro;
+    const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    const start=Math.max(0,Number(intro?.start)||0),duration=Math.max(.1,Number(intro?.duration)||8);
+    const active=!!intro?.enabled&&['effects','show','render'].includes(state.mode)&&track?.visible!==false&&
+      Number(state.playhead)>=start&&Number(state.playhead)<start+duration&&!!effectRenderer&&!!renderer&&!!camera&&!!scene;
+    if(!active){
+      if(filmShowWasActive){try{filmRestoreBase()}catch(error){console.warn('Film intro base restore:',error)}filmShowWasActive=false;}
+      lumenRestoreIntroRendererState();
+      return false;
+    }
+    try{
+      if(!lumenFilmEnsureProductModel())throw new Error('Das Produktmodell ist nicht verfügbar.');
+      const local=filmClamp(Number(state.playhead)-start,0,Math.min(filmEnsureState().duration,duration));
+      if(lumenSavedIntroCameraAspect===null)lumenSavedIntroCameraAspect=Number(camera.aspect)||1;
+      const w=Math.max(1,effectRenderer.domElement?.width||1),h=Math.max(1,effectRenderer.domElement?.height||1);
+      camera.aspect=w/h;camera.updateProjectionMatrix();
+      filmApplyAt(local,true);
+      // Reassert the cached film background after environment/tab changes.
+      const type=filmValue('background.type',local,'radial');
+      if(type!=='solid'&&filmBgTexture&&scene.background!==filmBgTexture)scene.background=filmBgTexture;
+      lumenCopyProductRendererState();
+      effectRenderer.setRenderTarget(null);effectRenderer.setScissorTest(false);effectRenderer.autoClear=true;
+      effectRenderer.clear(true,true,true);
+      modelRoot.visible=true;modelRoot.updateWorldMatrix?.(true,true);scene.updateMatrixWorld?.(true);
+      effectRenderer.render(scene,camera);
+      lumenRenderIntroTransition(local,intro);
+      filmShowWasActive=true;filmIntroDiagnosticShown=false;
+      return true;
+    }catch(error){
+      console.error('Lumen product intro parity render failed:',error);
+      try{effectRenderer.setRenderTarget(null);effectRenderer.setScissorTest(false);effectRenderer.autoClear=true;effectRenderer.clear(true,true,true);if(scene&&camera)effectRenderer.render(scene,camera)}catch(fallbackError){console.error('Product intro fallback render failed:',fallbackError)}
+      if(!filmIntroDiagnosticShown){filmIntroDiagnosticShown=true;toast('Produktvorspann konnte nicht exakt dargestellt werden: '+(error?.message||String(error)))}
+      return false;
+    }
+  };
+
+  // 4) Selecting a billboard timeline element edits it in the right inspector,
+  // but does not force the user to leave the current top-level workspace.
+  let lumenPinnedBillboardInspectorId=null;
+  const lumenOriginalRenderInspectorContext=renderInspector;
+  renderInspector=function(...args){
+    const layer=lumenPinnedBillboardInspectorId?state.billboard?.layers?.find(x=>String(x.id)===String(lumenPinnedBillboardInspectorId)):null;
+    if(layer&&(state.timelineSelection||[]).length===1){
+      state.billboard.selectedLayerId=layer.id;
+      const inspector=document.getElementById('inspector');
+      if(inspector){renderBillboardInspector(inspector);return;}
+    }
+    if(lumenPinnedBillboardInspectorId&&!layer)lumenPinnedBillboardInspectorId=null;
+    return lumenOriginalRenderInspectorContext.apply(this,args);
+  };
+  const lumenOriginalUpdateTimelineSelectionContext=updateTimelineSelection;
+  updateTimelineSelection=function(kind,item,add){
+    if(kind==='text'&&item){
+      const key=itemKey('text',item),group=(state.timelineGroups||[]).find(g=>g.keys?.includes(key)&&g.kind==='text');
+      if(add){const current=state.timelineSelection||[];state.timelineSelection=current.includes(key)?current.filter(x=>x!==key):[...current,key]}
+      else state.timelineSelection=group?group.keys.filter(k=>trackForKey(k)):[key];
+      state.billboard.selectedLayerId=item.id;state.selected=null;state.selectedAudio=null;state.selectedCameraKeyframe=null;
+      state.selectedTrackId=item.trackId||getTrackFor(item,'text')?.id||null;
+      const singleKey=state.timelineSelection.length===1?state.timelineSelection[0]:null;
+      const singleItem=singleKey?trackForKey(singleKey):null;
+      lumenPinnedBillboardInspectorId=singleKey?.startsWith('text|')&&singleItem?String(singleItem.id):null;
+      renderInspector();renderTimeline();invalidateRender();
+      return;
+    }
+    lumenPinnedBillboardInspectorId=null;
+    return lumenOriginalUpdateTimelineSelectionContext.call(this,kind,item,add);
+  };
+  document.addEventListener('click',event=>{
+    const navButton=event.target?.closest?.('.nav button[data-mode], #sidebar [data-mode]');
+    if(navButton)lumenPinnedBillboardInspectorId=null;
+  },true);
+  // Cutting/splitting a billboard clip should keep the current workspace too.
+  let lumenCutPreviousMode=null;
+  document.addEventListener('click',event=>{if(event.target?.closest?.('#cutSelectedBtn'))lumenCutPreviousMode=state.mode},true);
+  document.addEventListener('click',event=>{
+    if(!event.target?.closest?.('#cutSelectedBtn'))return;
+    const previous=lumenCutPreviousMode;lumenCutPreviousMode=null;
+    if(previous&&previous!=='billboard'&&state.mode==='billboard'){
+      const selectedText=(state.timelineSelection||[]).map(k=>({key:k,item:trackForKey(k)})).find(x=>x.key.startsWith('text|')&&x.item);
+      state.mode=previous;lumenPinnedBillboardInspectorId=selectedText?String(selectedText.item.id):null;
+      renderNav();renderSidebar();renderTimeline();renderInspector();invalidateRender();
+    }
+  });
+
+  // When billboard layers are pasted from another workspace, keep the current tab.
+  const lumenOriginalPasteTimelineContext=pasteTimelineSelection;
+  pasteTimelineSelection=function(...args){
+    const previousMode=state.mode;
+    const result=lumenOriginalPasteTimelineContext.apply(this,args);
+    if(state.mode==='billboard'&&previousMode!=='billboard'){
+      state.mode=previousMode;
+      const selectedText=(state.timelineSelection||[]).map(k=>({key:k,item:trackForKey(k)})).find(x=>x.key.startsWith('text|')&&x.item);
+      lumenPinnedBillboardInspectorId=selectedText?String(selectedText.item.id):null;
+      renderNav();renderSidebar();renderTimeline();renderInspector();invalidateRender();
+    }
+    return result;
+  };
+
+  // Ensure the billboard remains in the show scene after every editor rebuild.
+  lumenEnsureBillboardInShowScene();
+})();
 })();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
