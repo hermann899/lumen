@@ -2579,24 +2579,268 @@ const FILM_PRO_PRESETS=[
  {name:'Botanical Atmosphere',category:'Atmospheric',description:'Organische Grün- und Goldtöne in sanfter Bewegung.',colors:['#0c1912','#386447','#c4a86a'],back:'radial',back2:'linear',transition:'fog',cam:[[0,-142,.06,5.45],[.34,-92,.24,4.9],[.7,-34,.38,4.55],[1,18,.2,4.85]],spin:[[0,-3,-20,0],[.36,-1,-6,0],[.72,1,10,0],[1,0,20,0]],fov:[[0,44],[.55,37],[1,40]],light:[.42,1.5,1.75],lightPath:[-155,-65,20,120],metal:[.12,.39,.62],rough:[.82,.54,.32],glow:.12,particles:.16,fog:.016,angle:55,aperture:.2,contrast:1.08,saturation:.96,temp:.28},
  {name:'Night City Neon',category:'Dynamic',description:'Urbane Lichtflächen ziehen seitlich durchs Bild.',colors:['#070d1d','#17648b','#d457c9'],back:'linear',back2:'radial',transition:'light-streak',cam:[[0,-165,.12,5.75],[.3,-92,.3,4.95],[.67,-12,.08,4.65],[1,78,.2,5.15]],spin:[[0,0,-24,0],[.3,1,-9,0],[.68,-1,11,0],[1,0,24,0]],fov:[[0,49],[.36,35],[.72,44],[1,37]],light:[.28,2.4,.8],lightPath:[-175,-75,18,112],rim:[1.25,2.7,1.85],metal:[.26,.68,.78],rough:[.51,.24,.18],glow:.52,particles:.24,fog:.01,angle:78,aperture:.12,contrast:1.31,saturation:1.28,temp:-.25,flare:.2}
 ].map(p=>({...FILM_PRO_DEFAULTS,...p}));
+const FILM_MOTION_ROUTES={
+ 'Obsidian Reveal':{
+  camera:[[0,-1.18,-.16,4.65,'easeOut'],[.24,-.78,-.07,4.18,'catmull'],[.62,-.18,.04,3.72,'catmull'],[1,.08,.08,3.58,'easeOut']],
+  target:[[0,-.04,-.16,0,'smooth'],[.48,-.01,-.04,0,'catmull'],[1,.02,.06,0,'easeOut']],
+  rotation:[[0,[0,0,-2.2],'easeOut'],[.55,[0,0,.8],'smooth'],[1,[0,0,0],'easeOut']],
+  productRotation:[[0,[-5,-24,1],'easeOut'],[.38,[-2,-10,0],'catmull'],[.78,[0,1,0],'easeOut'],[1,[0,5,0],'smooth']],
+  productPosition:[[0,[0,-.05,0],'easeOut'],[.46,[0,0,0],'smooth'],[1,[0,.015,0],'smooth']],
+  fov:[[0,43,'easeOut'],[.55,36,'smooth'],[1,32,'easeOut']]
+ },
+ 'Aurum Sweep':{
+  camera:[[0,-3.15,.42,3.48,'easeInOut'],[.26,-4.18,.56,-.55,'catmull'],[.58,-.18,.68,-4.18,'catmull'],[.82,3.85,.48,-1.95,'catmull'],[1,3.15,.38,2.38,'easeInOut']],
+  target:[[0,-.02,0,0,'catmull'],[.5,.05,.04,0,'catmull'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,-1.3],'smooth'],[.5,[0,0,1.1],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-18,0],'easeInOut'],[.5,[0,3,0],'catmull'],[1,[0,22,0],'easeInOut']],
+  fov:[[0,39,'easeOut'],[.48,35,'smooth'],[1,39,'easeIn']]
+ },
+ 'Arctic Glass':{
+  camera:[[0,-3.65,.78,2.35,'easeOut'],[.32,-2.15,.46,3.15,'catmull'],[.7,1.7,.26,3.28,'catmull'],[1,3.55,.88,2.2,'easeInOut']],
+  target:[[0,-.12,.06,0,'catmull'],[.36,-.04,.02,0,'catmull'],[.72,.1,-.04,0,'catmull'],[1,.12,.08,0,'smooth']],
+  rotation:[[0,[0,0,1.8],'smooth'],[.5,[0,0,-.8],'catmull'],[1,[0,0,-1.2],'smooth']],
+  productRotation:[[0,[-3,-12,0],'smooth'],[.5,[1,0,0],'catmull'],[1,[0,12,0],'smooth']],
+  fov:[[0,40,'easeOut'],[.5,35,'smooth'],[1,38,'easeIn']]
+ },
+ 'Prismatic Refraction':{
+  camera:[[0,.25,.18,4.8,'easeInOut'],[.2,-3.55,.86,1.78,'catmull'],[.43,-2.45,-.18,-3.45,'catmull'],[.68,2.4,.7,-3.7,'catmull'],[.86,3.5,-.08,1.55,'catmull'],[1,.25,.18,4.8,'easeInOut']],
+  target:[[0,0,0,0,'catmull'],[.24,-.12,.1,0,'catmull'],[.5,.08,-.06,0,'catmull'],[.76,.12,.08,0,'catmull'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,-2],'smooth'],[.5,[1,0,2],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-35,-2],'easeInOut'],[.26,[5,-15,2],'catmull'],[.52,[-3,18,-2],'catmull'],[.78,[4,42,2],'catmull'],[1,[0,58,0],'easeInOut']],
+  productScale:[[0,[.94,.94,.94],'easeOut'],[.52,[1.035,1.035,1.035],'catmull'],[1,[.98,.98,.98],'easeInOut']],
+  fov:[[0,48,'easeOut'],[.23,31,'catmull'],[.52,44,'catmull'],[.78,30,'catmull'],[1,38,'easeInOut']]
+ },
+ 'Crimson Nocturne':{
+  camera:[[0,.72,.08,-4.65,'easeIn'],[.28,-.85,.02,-4.05,'catmull'],[.57,-3.12,.06,-1.25,'catmull'],[.82,-1.22,.16,3.2,'catmull'],[1,.32,.25,4.05,'easeOut']],
+  target:[[0,0,-.04,0,'smooth'],[.45,-.05,0,0,'catmull'],[1,.03,.04,0,'smooth']],
+  rotation:[[0,[0,0,-2.4],'easeOut'],[.58,[0,0,1.3],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-8,0],'smooth'],[.42,[0,1,0],'catmull'],[1,[0,12,0],'easeOut']],
+  fov:[[0,37,'easeIn'],[.55,34,'smooth'],[1,36,'easeOut']]
+ },
+ 'Pearl White Studio':{
+  camera:[[0,-1.38,.34,4.85,'easeInOut'],[.3,-.88,.32,4.8,'catmull'],[.72,.55,.3,4.72,'catmull'],[1,1.12,.34,4.85,'easeInOut']],
+  target:[[0,-.015,0,0,'smooth'],[.5,0,.01,0,'smooth'],[1,.015,0,0,'smooth']],
+  rotation:[[0,[0,0,.35],'smooth'],[.5,[0,0,-.25],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-5,0],'smooth'],[.5,[0,0,0],'smooth'],[1,[0,5,0],'smooth']],
+  productScale:[[0,[.98,.98,.98],'easeOut'],[.5,[1,1,1],'smooth'],[1,[1,1,1],'smooth']],
+  fov:[[0,39,'smooth'],[1,39,'smooth']]
+ },
+ 'Neon Pulse':{
+  camera:[[0,-2.75,.48,2.8,'easeOut'],[.18,1.65,.12,2.75,'easeInOut'],[.43,-1.95,-.22,3.35,'easeInOut'],[.7,1.45,.42,2.65,'easeInOut'],[.88,-.55,.12,3.05,'easeOut'],[1,0,.1,3.55,'smooth']],
+  target:[[0,0,0,0,'catmull'],[.25,.12,.04,0,'catmull'],[.52,-.1,-.03,0,'catmull'],[.8,.08,.04,0,'catmull'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,-3],'easeOut'],[.25,[0,0,2.5],'catmull'],[.55,[0,0,-2],'catmull'],[.82,[0,0,1.5],'catmull'],[1,[0,0,0],'easeOut']],
+  productRotation:[[0,[2,-22,-2],'easeOut'],[.24,[-2,-7,2],'catmull'],[.52,[2,11,-2],'catmull'],[.78,[-1,23,1],'catmull'],[1,[0,28,0],'easeOut']],
+  fov:[[0,48,'easeOut'],[.2,34,'easeInOut'],[.46,45,'easeInOut'],[.72,32,'easeInOut'],[1,38,'easeOut']]
+ },
+ 'Solar Flare':{
+  camera:[[0,-1.35,-.92,5.05,'easeOut'],[.3,-.72,-.3,4.38,'catmull'],[.68,.02,.38,3.62,'catmull'],[1,.42,.92,3.48,'easeInOut']],
+  target:[[0,0,-.12,0,'smooth'],[.5,.02,-.02,0,'catmull'],[1,0,.12,0,'easeOut']],
+  rotation:[[0,[0,0,-1.6],'easeOut'],[.65,[0,0,.5],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[-8,-18,0],'easeOut'],[.42,[-2,-6,0],'catmull'],[1,[0,16,0],'easeInOut']],
+  productPosition:[[0,[0,-.16,0],'easeOut'],[.55,[0,.015,0],'catmull'],[1,[0,.05,0],'smooth']],
+  fov:[[0,46,'easeOut'],[.56,35,'catmull'],[1,32,'easeInOut']]
+ },
+ 'Liquid Chrome':{
+  camera:[[0,-3.5,.02,1.72,'easeInOut'],[.26,-2.1,.04,-3.0,'catmull'],[.56,2.45,.02,-2.65,'catmull'],[.82,3.55,.06,1.2,'catmull'],[1,1.25,.08,3.55,'easeInOut']],
+  target:[[0,0,-.08,0,'smooth'],[.5,0,0,0,'smooth'],[1,0,.04,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[.5,[0,0,.45],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-28,0],'easeInOut'],[.5,[0,8,0],'catmull'],[1,[0,38,0],'easeInOut']],
+  fov:[[0,33,'smooth'],[.5,31,'smooth'],[1,35,'smooth']]
+ },
+ 'Velvet Luxury':{
+  camera:[[0,2.85,.48,4.25,'easeInOut'],[.32,2.45,.42,4.4,'catmull'],[.72,1.82,.35,4.65,'catmull'],[1,1.52,.32,4.72,'easeOut']],
+  target:[[0,.03,0,0,'smooth'],[.55,.015,.02,0,'smooth'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,.6],'smooth'],[1,[0,0,-.3],'smooth']],
+  productRotation:[[0,[0,-7,0],'smooth'],[.55,[0,-1,0],'smooth'],[1,[0,4,0],'smooth']],
+  productScale:[[0,[.96,.96,.96],'easeOut'],[1,[1,1,1],'smooth']],
+  fov:[[0,41,'smooth'],[1,38,'smooth']]
+ },
+ 'Architectural Orbit':{
+  camera:[[0,0,.82,4.95,'easeInOut'],[.25,4.95,.82,0,'catmull'],[.5,0,.82,-4.95,'catmull'],[.75,-4.95,.82,0,'catmull'],[1,0,.82,4.95,'easeInOut']],
+  target:[[0,0,0,0,'smooth'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-12,0],'smooth'],[.5,[0,0,0],'smooth'],[1,[0,12,0],'smooth']],
+  fov:[[0,43,'smooth'],[.5,37,'smooth'],[1,43,'smooth']]
+ },
+ 'Macro Detail Sweep':{
+  camera:[[0,-1.28,.32,1.9,'easeOut'],[.24,-.58,.18,1.62,'catmull'],[.48,.48,-.08,1.72,'catmull'],[.72,1.18,.38,2.05,'catmull'],[1,.12,.16,5.45,'easeInOut']],
+  target:[[0,-.34,.08,.04,'catmull'],[.28,-.08,.12,0,'catmull'],[.57,.28,-.08,0,'catmull'],[.78,.08,.04,0,'catmull'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,-1.2],'smooth'],[.6,[0,0,.8],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-7,0],'smooth'],[.42,[2,0,0],'catmull'],[.75,[-1,7,0],'catmull'],[1,[0,9,0],'smooth']],
+  fov:[[0,25,'smooth'],[.26,23,'smooth'],[.58,28,'catmull'],[.78,31,'easeOut'],[1,44,'easeInOut']]
+ },
+ 'Floating Product':{
+  camera:[[0,-1.45,-.48,4.65,'easeOut'],[.32,-.82,-.08,4.3,'catmull'],[.68,.38,.48,4.05,'catmull'],[1,1.08,.82,4.25,'easeInOut']],
+  target:[[0,0,-.2,0,'smooth'],[.45,0,-.04,0,'catmull'],[1,.02,.14,0,'smooth']],
+  rotation:[[0,[0,0,-1.4],'smooth'],[.5,[0,0,.8],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[-3,-18,0],'easeOut'],[.5,[1,-3,0],'catmull'],[1,[0,16,0],'easeInOut']],
+  productPosition:[[0,[0,-.38,0],'easeOut'],[.22,[0,-.16,0],'catmull'],[.65,[0,.15,0],'catmull'],[1,[0,.28,0],'easeOut']],
+  productScale:[[0,[.92,.92,.92],'easeOut'],[.58,[1.02,1.02,1.02],'catmull'],[1,[1,1,1],'smooth']],
+  fov:[[0,44,'easeOut'],[.52,36,'smooth'],[1,39,'smooth']]
+ },
+ 'Kinetic Spin Reveal':{
+  camera:[[0,0,.12,5.75,'smooth'],[.24,-.18,.16,4.85,'easeOut'],[.58,.12,.12,4.18,'easeInOut'],[1,0,.12,4.55,'easeOut']],
+  target:[[0,0,0,0,'smooth'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-420,0],'linear'],[.28,[0,-210,0],'easeOut'],[.6,[0,-48,0],'easeOut'],[.82,[0,-8,0],'easeOut'],[1,[0,0,0],'smooth']],
+  productScale:[[0,[.9,.9,.9],'easeOut'],[.34,[1.035,1.035,1.035],'easeOut'],[.56,[.99,.99,.99],'easeOut'],[1,[1,1,1],'smooth']],
+  fov:[[0,51,'easeOut'],[.28,37,'easeOut'],[.62,32,'smooth'],[1,38,'smooth']]
+ },
+ 'Eclipse Reveal':{
+  camera:[[0,-2.65,.12,-3.2,'easeIn'],[.28,-3.15,.1,-1.35,'catmull'],[.58,-2.05,.08,2.85,'catmull'],[.83,-.25,.12,4.0,'catmull'],[1,.55,.18,3.85,'easeOut']],
+  target:[[0,0,0,0,'smooth'],[.48,-.08,0,0,'catmull'],[1,0,.02,0,'smooth']],
+  rotation:[[0,[0,0,-2.4],'easeOut'],[.55,[0,0,1.4],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-15,0],'smooth'],[.45,[0,-2,0],'catmull'],[1,[0,10,0],'easeOut']],
+  fov:[[0,37,'easeIn'],[.62,34,'smooth'],[1,32,'easeOut']]
+ },
+ 'Aurora Borealis':{
+  camera:[[0,-2.65,.24,4.15,'catmull'],[.24,-1.42,.64,4.05,'catmull'],[.5,.1,.18,4.35,'catmull'],[.76,1.55,.68,4.12,'catmull'],[1,2.72,.3,4.3,'smooth']],
+  target:[[0,-.08,-.02,0,'catmull'],[.28,-.02,.08,0,'catmull'],[.58,.05,-.05,0,'catmull'],[.82,.1,.08,0,'catmull'],[1,.02,0,0,'smooth']],
+  rotation:[[0,[0,0,1.1],'smooth'],[.5,[0,0,-1.1],'catmull'],[1,[0,0,.6],'smooth']],
+  productRotation:[[0,[-2,-14,0],'smooth'],[.5,[1,0,0],'catmull'],[1,[0,14,0],'smooth']],
+  productPosition:[[0,[0,-.04,0],'smooth'],[.5,[0,.04,0],'catmull'],[1,[0,-.02,0],'smooth']],
+  fov:[[0,44,'smooth'],[.5,37,'smooth'],[1,41,'smooth']]
+ },
+ 'Sandstone & Bronze':{
+  camera:[[0,-3.2,1.55,2.75,'easeOut'],[.3,-1.85,.92,3.2,'catmull'],[.68,.55,.28,3.75,'catmull'],[1,2.15,-.28,3.25,'easeInOut']],
+  target:[[0,-.08,.04,0,'catmull'],[.5,0,0,0,'catmull'],[1,.08,-.04,0,'smooth']],
+  rotation:[[0,[0,0,-1.8],'smooth'],[.55,[0,0,.7],'catmull'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[-12,-22,0],'easeOut'],[.46,[-4,-3,0],'catmull'],[1,[0,18,0],'easeInOut']],
+  fov:[[0,42,'easeOut'],[.5,34,'smooth'],[1,39,'easeIn']]
+ },
+ 'Deep Space':{
+  camera:[[0,0,.12,3.15,'easeOut'],[.24,-.45,.3,4.1,'catmull'],[.55,-.95,.78,5.35,'catmull'],[.82,.55,1.25,6.45,'catmull'],[1,1.05,1.42,7.05,'easeIn']],
+  target:[[0,0,0,0,'smooth'],[.5,0,.08,0,'catmull'],[1,.05,.14,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[1,[0,0,2.2],'smooth']],
+  productRotation:[[0,[0,-8,0],'smooth'],[.5,[2,4,0],'catmull'],[1,[0,18,0],'smooth']],
+  productScale:[[0,[1.04,1.04,1.04],'smooth'],[1,[.88,.88,.88],'easeIn']],
+  fov:[[0,34,'easeOut'],[.5,42,'smooth'],[1,50,'easeIn']]
+ },
+ 'Strobe Tech Reveal':{
+  camera:[[0,0,.12,5.55,'smooth'],[.13,0,.12,4.0,'easeOut'],[.27,0,.12,5.15,'easeInOut'],[.48,.08,.12,4.28,'easeOut'],[.63,.08,.12,5.05,'easeInOut'],[.82,0,.12,4.05,'easeOut'],[1,0,.12,4.3,'smooth']],
+  target:[[0,0,0,0,'smooth'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[.5,[0,0,0],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-16,0],'smooth'],[.22,[1,-5,0],'easeOut'],[.5,[-1,6,0],'easeInOut'],[.78,[1,13,0],'easeOut'],[1,[0,0,0],'smooth']],
+  productScale:[[0,[.96,.96,.96],'smooth'],[.16,[1.025,1.025,1.025],'easeOut'],[.3,[.985,.985,.985],'easeInOut'],[.5,[1.02,1.02,1.02],'easeOut'],[.68,[.99,.99,.99],'easeInOut'],[.84,[1.015,1.015,1.015],'easeOut'],[1,[1,1,1],'smooth']],
+  fov:[[0,48,'smooth'],[.14,31,'easeOut'],[.28,45,'easeInOut'],[.49,32,'easeOut'],[.64,43,'easeInOut'],[.83,30,'easeOut'],[1,36,'smooth']]
+ },
+ 'Split Light Dual Tone':{
+  camera:[[0,-3.25,.24,2.9,'easeInOut'],[.25,-2.65,.18,2.75,'catmull'],[.5,0,.14,3.35,'catmull'],[.75,2.65,.18,2.75,'catmull'],[1,3.25,.24,2.9,'easeInOut']],
+  target:[[0,-.08,0,0,'smooth'],[.5,0,0,0,'catmull'],[1,.08,0,0,'smooth']],
+  rotation:[[0,[0,0,1.1],'smooth'],[.5,[0,0,0],'smooth'],[1,[0,0,-1.1],'smooth']],
+  productRotation:[[0,[0,-20,0],'easeInOut'],[.5,[0,0,0],'smooth'],[1,[0,20,0],'easeInOut']],
+  fov:[[0,40,'smooth'],[.5,34,'smooth'],[1,40,'smooth']]
+ },
+ 'Monochrome Editorial':{
+  camera:[[0,-1.85,.12,5.45,'easeInOut'],[.34,-1.15,.1,4.75,'catmull'],[.72,.1,.08,4.05,'catmull'],[1,.82,.1,4.15,'easeOut']],
+  target:[[0,-.02,0,0,'smooth'],[.55,0,0,0,'smooth'],[1,.02,0,0,'smooth']],
+  rotation:[[0,[0,0,0],'smooth'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-4,0],'smooth'],[.5,[0,0,0],'smooth'],[1,[0,4,0],'smooth']],
+  fov:[[0,43,'smooth'],[.72,33,'easeIn'],[1,37,'easeOut']]
+ },
+ 'Impact Reveal':{
+  camera:[[0,0,-.18,6.1,'easeIn'],[.16,0,.04,4.55,'easeIn'],[.38,0,.1,3.12,'easeOut'],[.58,0,.04,3.48,'easeInOut'],[.78,0,.08,4.15,'easeOut'],[1,0,.08,4.35,'smooth']],
+  target:[[0,0,0,0,'smooth'],[.4,0,.04,0,'easeOut'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,-1.5],'easeOut'],[.4,[0,0,.8],'easeInOut'],[1,[0,0,0],'smooth']],
+  productRotation:[[0,[0,-28,2],'easeIn'],[.22,[3,-10,-1],'easeOut'],[.48,[-1,5,1],'easeInOut'],[.72,[1,1,0],'easeOut'],[1,[0,0,0],'smooth']],
+  productPosition:[[0,[0,-.12,0],'easeIn'],[.28,[0,.04,0],'easeOut'],[.55,[0,-.018,0],'easeInOut'],[1,[0,0,0],'smooth']],
+  productScale:[[0,[.88,.88,.88],'easeIn'],[.38,[1.06,1.06,1.06],'easeOut'],[.58,[.985,.985,.985],'easeInOut'],[1,[1,1,1],'smooth']],
+  fov:[[0,55,'easeIn'],[.22,29,'easeOut'],[.58,37,'easeInOut'],[1,39,'smooth']]
+ },
+ 'Botanical Atmosphere':{
+  camera:[[0,-2.55,.22,3.55,'catmull'],[.25,-1.55,.72,3.35,'catmull'],[.52,.12,.2,3.72,'catmull'],[.78,1.75,.58,3.4,'catmull'],[1,2.62,.24,3.75,'smooth']],
+  target:[[0,-.1,-.02,0,'catmull'],[.28,-.03,.06,0,'catmull'],[.58,.04,-.05,0,'catmull'],[.84,.1,.03,0,'catmull'],[1,0,0,0,'smooth']],
+  rotation:[[0,[0,0,1.35],'smooth'],[.5,[0,0,-1.15],'catmull'],[1,[0,0,.45],'smooth']],
+  productRotation:[[0,[-3,-18,0],'smooth'],[.46,[1,-2,0],'catmull'],[1,[0,17,0],'smooth']],
+  productPosition:[[0,[0,-.035,0],'smooth'],[.5,[.025,.025,0],'catmull'],[1,[0,0,0],'smooth']],
+  fov:[[0,43,'smooth'],[.5,37,'smooth'],[1,40,'smooth']]
+ },
+ 'Night City Neon':{
+  camera:[[0,-3.25,.28,3.0,'easeOut'],[.3,-1.65,.16,3.28,'catmull'],[.68,1.35,.42,3.02,'catmull'],[1,3.35,.2,3.42,'easeInOut']],
+  target:[[0,-.12,0,0,'smooth'],[.42,-.02,.02,0,'catmull'],[.78,.12,-.02,0,'catmull'],[1,.02,0,0,'smooth']],
+  rotation:[[0,[0,0,1.6],'smooth'],[.5,[0,0,-.8],'catmull'],[1,[0,0,-1.2],'smooth']],
+  productRotation:[[0,[0,-22,0],'easeOut'],[.34,[1,-7,0],'catmull'],[.68,[-1,12,0],'catmull'],[1,[0,24,0],'easeOut']],
+  productPosition:[[0,[-.06,0,0],'smooth'],[.5,[.03,.015,0],'catmull'],[1,[.06,0,0],'smooth']],
+  fov:[[0,48,'easeOut'],[.34,35,'smooth'],[.7,43,'smooth'],[1,37,'easeOut']]
+ }
+};
+
 function filmProTimed(entries,duration,convert=v=>v){return entries.map(entry=>({id:makeProjectId(),time:filmClamp(Number(entry[0])*duration,0,duration),value:convert(entry[1]),ease:entry[2]||'easeInOut'}))}
 function filmProFrame(){if(filmBaseRoot!==modelRoot||!filmBase)filmCaptureBase();if(filmBaseRoot===modelRoot&&filmBase)filmRestoreBase();const sphere=new THREE.Box3().setFromObject(modelRoot).getBoundingSphere(new THREE.Sphere());return {center:sphere.center,radius:Math.max(.35,sphere.radius||1)}}
 function filmProCamera(frame,angle,elevation,distance){const a=Number(angle)*Math.PI/180,d=Math.max(2.4,Number(distance)||4)*frame.radius,h=Number(elevation)||0;return [frame.center.x+Math.sin(a)*d,frame.center.y+h*d,frame.center.z+Math.cos(a)*d]}
-function filmPresetKeyValues(p,duration){const frame=filmProFrame(),phase=(entries,fn)=>entries.map(e=>[e[0],fn(e[1]),e[2]||'easeInOut']),colors=p.colors,lightSeries=vals=>[[0,vals[0],'easeIn'],[.43,vals[1],'easeInOut'],[.78,vals[2],'easeOut'],[1,vals[2],'smooth']],lightPos=(angle,raise,dist)=>filmProCamera(frame,angle,raise,dist);const raw={
- 'camera.position':phase(p.cam,v=>filmProCamera(frame,v[1],v[2],v[3])), 'camera.target':phase(p.target,v=>[frame.center.x+v[1]*frame.radius,frame.center.y+v[2]*frame.radius,frame.center.z+v[3]*frame.radius]),
- 'camera.rotation':[[0,[0,0,p.roll],'smooth'],[.5,[0,0,p.roll*-.35],'easeInOut'],[1,[0,0,0],'easeOut']], 'camera.fov':p.fov,
- 'camera.focusDistance':phase(p.cam,v=>Math.max(.4,frame.radius*Math.sqrt(v[3]*v[3]+(v[2]*v[3])**2))), 'camera.aperture':[[0,p.aperture],[.55,p.aperture*.72],[1,p.aperture]],
- 'product.position':[[0,[0,p.lift[0]*frame.radius,0],'easeOut'],[.45,[0,p.lift[1]*frame.radius,0],'smooth'],[1,[0,p.lift[2]*frame.radius,0],'easeInOut']], 'product.rotation':p.spin.map(e=>[e[0],[e[1],e[2],e[3]],e[4]||'easeInOut']),
- 'product.scale':[[0,[p.scale[0],p.scale[0],p.scale[0]],'easeOut'],[.52,[p.scale[1],p.scale[1],p.scale[1]],'easeInOut'],[1,[p.scale[2],p.scale[2],p.scale[2]],'easeOut']], 'product.opacity':[[0,p.opacity,'easeOut'],[.12,1,'easeOut'],[1,1,'smooth']],
- 'material.color':[[0,colors[0],'easeIn'],[.34,colors[1],'smooth'],[.72,colors[2],'easeInOut'],[1,colors[2],'easeOut']], 'material.accent':[[0,colors[1]],[.48,colors[2]],[1,colors[1]]],
- 'material.metalness':[[0,p.metal[0]],[.43,p.metal[1]],[1,p.metal[2]]], 'material.roughness':[[0,p.rough[0]],[.55,p.rough[1]],[1,p.rough[2]]], 'material.emissive':[[0,colors[0]],[.55,colors[1]],[1,colors[2]]], 'material.emissiveIntensity':[[0,.01],[.52,p.glow*.32],[.9,p.glow],[1,p.glow*.7]], 'material.opacity':[[0,1],[1,1]],
- 'effects.glow':[[0,p.glow*.18],[.55,p.glow*.55],[.86,p.glow],[1,p.glow*.7]], 'light.keyIntensity':lightSeries(p.light), 'light.fillIntensity':lightSeries(p.fill), 'light.rimIntensity':lightSeries(p.rim),
- 'light.keyColor':[[0,colors[1]],[.5,colors[2]],[1,colors[2]]], 'light.fillColor':[[0,colors[0]],[.55,colors[1]],[1,colors[2]]], 'light.rimColor':[[0,colors[2]],[.5,colors[1]],[1,colors[2]]],
- 'light.keyPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a]),v=>lightPos(v,2.35,3.5)), 'light.fillPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a+128]),v=>lightPos(v,1.25,3.15)), 'light.rimPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a-132]),v=>lightPos(v,2.8,3.75)),
- 'background.type':[[0,p.back,'step'],[.72,p.back2||p.back,'step'],[1,p.back2||p.back,'step']], 'background.color':[[0,colors[0]],[.52,colors[1]],[1,colors[0]]], 'background.colorB':[[0,colors[1]],[.55,colors[2]],[1,colors[1]]], 'background.colorC':[[0,colors[2]],[.62,colors[1]],[1,colors[2]]],
- 'background.stopA':[[0,.22],[.48,.36],[1,.28]],'background.stopB':[[0,.68],[.62,.78],[1,.7]],'background.angle':[[0,p.angle],[.5,p.angle+64],[1,p.angle+150]],'background.extent':[[0,.72],[.56,1.18],[1,.88]],'background.floorColor':[[0,colors[0]],[.58,colors[1]],[1,colors[0]]],'background.reflectivity':[[0,p.metal[0]*.35],[.55,p.metal[1]*.45],[1,p.metal[2]*.5]],
- 'background.motion':[[0,[0,0,0]],[.5,[0,p.angle*.55,0]],[1,[0,p.angle,0]]], 'background.particles':[[0,p.particles*.35],[.55,p.particles],[1,p.particles*.72]],'background.fog':[[0,p.fog*.45],[.6,p.fog],[1,p.fog*.72]],
- 'grade.exposure':[[0,p.exposure],[.55,p.exposure+.18],[1,p.exposure]],'grade.vignette':[[0,p.vignette],[.62,p.vignette*.65],[1,p.vignette]],'grade.grain':[[0,.018],[1,.012]],'grade.contrast':[[0,p.contrast],[.62,p.contrast*.94],[1,p.contrast]],'grade.saturation':[[0,p.saturation],[.5,p.saturation*1.08],[1,p.saturation]],'grade.temperature':[[0,p.temp],[.5,p.temp*.6],[1,p.temp]],'effects.chromatic':[[0,0],[.74,p.chromatic],[1,p.chromatic*.35]],'effects.motionBlur':[[0,p.blur],[.42,p.blur*.72],[.74,p.blur],[1,0]],'effects.lensFlare':[[0,0],[.82,p.flare],[1,p.flare]]};const result={};for(const spec of FILM_SPECS){if(raw[spec.path])result[spec.path]=filmProTimed(raw[spec.path],duration)}return result}
+function filmPresetKeyValues(p,duration){
+ const frame=filmProFrame(),phase=(entries,fn)=>entries.map(e=>[e[0],fn(e[1]),e[2]||'easeInOut']),colors=p.colors,
+ lightSeries=vals=>[[0,vals[0],'easeIn'],[.43,vals[1],'easeInOut'],[.78,vals[2],'easeOut'],[1,vals[2],'smooth']],
+ lightPos=(angle,raise,dist)=>filmProCamera(frame,angle,raise,dist),
+ motion=FILM_MOTION_ROUTES[p.name];
+ const raw={
+  'camera.position':phase(p.cam,v=>filmProCamera(frame,v[1],v[2],v[3])),
+  'camera.target':phase(p.target||[[0,0,0,0],[1,0,0,0]],v=>[frame.center.x+v[1]*frame.radius,frame.center.y+v[2]*frame.radius,frame.center.z+v[3]*frame.radius]),
+  'camera.rotation':[[0,[0,0,p.roll||0],'smooth'],[.5,[0,0,(p.roll||0)*-.35],'easeInOut'],[1,[0,0,0],'easeOut']],
+  'camera.fov':p.fov,
+  'camera.focusDistance':phase(p.cam,v=>Math.max(.4,frame.radius*Math.sqrt(v[3]*v[3]+(v[2]*v[3])**2))),
+  'camera.aperture':[[0,p.aperture||.12],[.55,(p.aperture||.12)*.72],[1,p.aperture||.12]],
+  'product.position':[[0,[0,p.lift[0]*frame.radius,0],'easeOut'],[.45,[0,p.lift[1]*frame.radius,0],'smooth'],[1,[0,p.lift[2]*frame.radius,0],'easeInOut']],
+  'product.rotation':p.spin.map(e=>[e[0],[e[1],e[2],e[3]],e[4]||'easeInOut']),
+  'product.scale':[[0,[p.scale[0],p.scale[0],p.scale[0]],'easeOut'],[.52,[p.scale[1],p.scale[1],p.scale[1]],'easeInOut'],[1,[p.scale[2],p.scale[2],p.scale[2]],'easeOut']],
+  'product.opacity':[[0,p.opacity,'easeOut'],[.12,1,'easeOut'],[1,1,'smooth']],
+  'material.color':[[0,colors[0],'easeIn'],[.34,colors[1],'smooth'],[.72,colors[2],'easeInOut'],[1,colors[2],'easeOut']],
+  'material.accent':[[0,colors[1]],[.48,colors[2]],[1,colors[1]]],
+  'material.metalness':[[0,p.metal[0]],[.43,p.metal[1]],[1,p.metal[2]]],
+  'material.roughness':[[0,p.rough[0]],[.55,p.rough[1]],[1,p.rough[2]]],
+  'material.emissive':[[0,colors[0]],[.55,colors[1]],[1,colors[2]]],
+  'material.emissiveIntensity':[[0,.01],[.52,p.glow*.32],[.9,p.glow],[1,p.glow*.7]],
+  'material.opacity':[[0,1],[1,1]],
+  'effects.glow':[[0,p.glow*.18],[.55,p.glow*.55],[.86,p.glow],[1,p.glow*.7]],
+  'light.keyIntensity':lightSeries(p.light),
+  'light.fillIntensity':lightSeries(p.fill||[.25,.8,.65]),
+  'light.rimIntensity':lightSeries(p.rim||[.65,1.5,1.4]),
+  'light.keyColor':[[0,colors[1]],[.5,colors[2]],[1,colors[2]]],
+  'light.fillColor':[[0,colors[0]],[.55,colors[1]],[1,colors[2]]],
+  'light.rimColor':[[0,colors[2]],[.5,colors[1]],[1,colors[2]]],
+  'light.keyPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a]),v=>lightPos(v,2.35,3.5)),
+  'light.fillPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a+128]),v=>lightPos(v,1.25,3.15)),
+  'light.rimPosition':phase(p.lightPath.map((a,i)=>[i/(p.lightPath.length-1),a-132]),v=>lightPos(v,2.8,3.75)),
+  'background.type':[[0,p.back,'step'],[.72,p.back2||p.back,'step'],[1,p.back2||p.back,'step']],
+  'background.color':[[0,colors[0]],[.52,colors[1]],[1,colors[0]]],
+  'background.colorB':[[0,colors[1]],[.55,colors[2]],[1,colors[1]]],
+  'background.colorC':[[0,colors[2]],[.62,colors[1]],[1,colors[2]]],
+  'background.stopA':[[0,.22],[.48,.36],[1,.28]],
+  'background.stopB':[[0,.68],[.62,.78],[1,.7]],
+  'background.angle':[[0,p.angle],[.5,p.angle+64],[1,p.angle+150]],
+  'background.extent':[[0,.72],[.56,1.18],[1,.88]],
+  'background.floorColor':[[0,colors[0]],[.58,colors[1]],[1,colors[0]]],
+  'background.reflectivity':[[0,p.metal[0]*.35],[.55,p.metal[1]*.45],[1,p.metal[2]*.5]],
+  'background.motion':[[0,[0,0,0]],[.5,[0,p.angle*.55,0]],[1,[0,p.angle,0]]],
+  'background.particles':[[0,p.particles*.35],[.55,p.particles],[1,p.particles*.72]],
+  'background.fog':[[0,p.fog*.45],[.6,p.fog],[1,p.fog*.72]],
+  'grade.exposure':[[0,p.exposure],[.55,p.exposure+.18],[1,p.exposure]],
+  'grade.vignette':[[0,p.vignette],[.62,p.vignette*.65],[1,p.vignette]],
+  'grade.grain':[[0,.018],[1,.012]],
+  'grade.contrast':[[0,p.contrast],[.62,p.contrast*.94],[1,p.contrast]],
+  'grade.saturation':[[0,p.saturation],[.5,p.saturation*1.08],[1,p.saturation]],
+  'grade.temperature':[[0,p.temp],[.5,p.temp*.6],[1,p.temp]],
+  'effects.chromatic':[[0,0],[.74,p.chromatic],[1,p.chromatic*.35]],
+  'effects.motionBlur':[[0,p.blur],[.42,p.blur*.72],[.74,p.blur],[1,0]],
+  'effects.lensFlare':[[0,0],[.82,p.flare],[1,p.flare]]
+ };
+ // A preset-specific route replaces the former generic orbit for every major motion channel.
+ // Positions and targets are measured from the real product bounds so all three product shapes work.
+ if(motion){
+  const world=(entries)=>entries.map(([u,x,y,z,ease='catmull'])=>[u,[frame.center.x+x*frame.radius,frame.center.y+y*frame.radius,frame.center.z+z*frame.radius],ease]);
+  const relative=(entries)=>entries.map(([u,x,y,z,ease='catmull'])=>[u,[x*frame.radius,y*frame.radius,z*frame.radius],ease]);
+  if(motion.camera)raw['camera.position']=world(motion.camera);
+  if(motion.target)raw['camera.target']=world(motion.target);
+  if(motion.rotation)raw['camera.rotation']=motion.rotation;
+  if(motion.fov)raw['camera.fov']=motion.fov;
+  if(motion.productRotation)raw['product.rotation']=motion.productRotation;
+  if(motion.productPosition)raw['product.position']=relative(motion.productPosition);
+  if(motion.productScale)raw['product.scale']=motion.productScale;
+ }
+ const result={};
+ for(const spec of FILM_SPECS)if(raw[spec.path])result[spec.path]=filmProTimed(raw[spec.path],duration);
+ return result;
+}
 
 function filmEnsureState(){
  if(!state.filmStudio||typeof state.filmStudio!=='object')state.filmStudio=filmDefaultState();
@@ -2608,7 +2852,7 @@ function filmEnsureState(){
 }
 function filmCommit(){const f=filmEnsureState();if(!f.applyingPreset)f.userEdited=true;changed(false);filmRender();filmRenderTimeline();filmRenderInspector();filmApplyAt(filmEnsureState().playhead)}
 function filmPresetLabel(){const select=document.getElementById('filmPresetLength');if(select&&select.value!=='custom')return filmClamp(select.value,1,120);return filmClamp(document.getElementById('filmPresetLengthCustom')?.value||filmEnsureState().duration,1,120)}
-function filmPresetPathSvg(p){const pts=p.cam.map(c=>[50+Math.sin(c[1]*Math.PI/180)*32,37-c[2]*18]);return 'M '+pts.map((v,i)=>(i?'L ':'')+v[0].toFixed(1)+' '+v[1].toFixed(1)).join(' ')}
+function filmPresetPathSvg(p){const route=FILM_MOTION_ROUTES[p.name],pts=route?.camera?.map(c=>[Math.max(7,Math.min(93,50+c[1]*9)),Math.max(7,Math.min(67,37-c[3]*7))])||p.cam.map(c=>[50+Math.sin(c[1]*Math.PI/180)*32,37-c[2]*18]);return 'M '+pts.map((v,i)=>(i?'L ':'')+v[0].toFixed(1)+' '+v[1].toFixed(1)).join(' ')}
 function filmPresetCard(p,compact=false){const swatches=p.colors.map(c=>'<i style="background:'+c+'"></i>').join('');return '<button class="film-preset-card" data-film-preset="'+p.name.replace(/"/g,'&quot;')+'" title="'+p.description+'"><span class="film-route-preview"><svg viewBox="0 0 100 74" aria-hidden="true"><path d="'+filmPresetPathSvg(p)+'"/></svg></span><span class="film-preset-copy"><b>'+p.name+'</b><small>'+p.description+'</small><em>'+p.category+'</em><span class="film-swatches">'+swatches+'</span></span></button>'}
 function filmRenderPresetList(){const list=document.getElementById('filmPresetList');if(!list)return;const category=document.getElementById('filmPresetCategory')?.value||'Alle Kategorien',term=(document.getElementById('filmPresetSearch')?.value||'').trim().toLowerCase();const found=FILM_PRO_PRESETS.filter(p=>(category==='Alle Kategorien'||p.category===category)&&(!term||(p.name+' '+p.description+' '+p.category).toLowerCase().includes(term)));list.innerHTML=found.length?found.map(p=>filmPresetCard(p)).join(''):'<div class="film-empty">Keine passende Inszenierung gefunden.</div>';list.querySelectorAll('[data-film-preset]').forEach(b=>b.onclick=()=>filmPreset(b.dataset.filmPreset));}
 function filmRender(){if(!filmOpen)return;const f=filmEnsureState(),scroll=document.getElementById('filmTimeScroll'),labels=document.getElementById('filmTrackLabels'),left=scroll?.scrollLeft??f.timelineView.left,top=scroll?.scrollTop??f.timelineView.top;filmBuildTrackSelect();filmBuildTimeline();document.getElementById('filmDuration').value=f.duration;document.getElementById('filmFps').value=f.export.fps;document.getElementById('filmZoom').value=f.zoom;document.getElementById('filmTrackHeight').value=f.trackHeight;document.getElementById('filmRangeEnabled').checked=f.range.enabled;document.getElementById('filmSnap').value=String(f.snap);document.getElementById('filmLoop').classList.toggle('active',f.loop);document.getElementById('filmIntroBtn').textContent=f.intro.enabled?'Vorspann deaktivieren':'Als Showvorspann aktivieren';document.getElementById('filmIntroDuration').value=f.intro.duration;document.getElementById('filmSyncIgnition').checked=f.intro.syncIgnition;document.getElementById('filmTransition').value=f.intro.transition;document.getElementById('filmTransitionDuration').value=f.intro.transitionDuration;document.getElementById('filmTransitionIntensity').value=f.intro.transitionIntensity;document.getElementById('filmTransitionColor').value=f.intro.transitionColor;document.getElementById('filmFrameLabel').textContent=f.export.fps+' FPS · '+f.export.width+' × '+f.export.height;document.getElementById('filmTrackRows').style.setProperty('--film-zoom',f.zoom+'px');filmRenderPresetList();filmRenderTimeline();filmRenderInspector();if(scroll){scroll.scrollLeft=left;scroll.scrollTop=top;f.timelineView.left=left;f.timelineView.top=top}if(labels)labels.scrollTop=top;const dup=document.getElementById('filmDuplicateKeys'),del=document.getElementById('filmDeleteKeys');if(dup)dup.disabled=!f.selectedKeys.length;if(del)del.disabled=!f.selectedKeys.length;}
