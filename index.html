@@ -6451,6 +6451,198 @@ document.head.append(lumenFilmFixStylesV9);
     return result;
   };
 })();
+
+(() => {
+  'use strict';
+
+  // Use shaded product drawings and material-specific texture samples in the Product library.
+  const lumenSafeHex = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : '#cbb16e';
+  function lumenProductPreviewSvg(kind, value) {
+    const slug = 'lumen-preview-' + String(kind + '-' + value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const accent = lumenSafeHex(state.product?.accent);
+    const ids = { body: slug + '-body', side: slug + '-side', foil: slug + '-foil', metal: slug + '-metal' };
+    const defs = `<defs>
+      <linearGradient id="${ids.body}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5e1a6"/><stop offset=".25" stop-color="${accent}"/><stop offset=".7" stop-color="#69512c"/><stop offset="1" stop-color="#1c1914"/></linearGradient>
+      <linearGradient id="${ids.side}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0c1219"/><stop offset=".45" stop-color="#33506b"/><stop offset="1" stop-color="#101b2a"/></linearGradient>
+      <linearGradient id="${ids.foil}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5cf"/><stop offset=".23" stop-color="#c6a45e"/><stop offset=".48" stop-color="#f6e1a0"/><stop offset=".72" stop-color="#80612e"/><stop offset="1" stop-color="#e4c474"/></linearGradient>
+      <linearGradient id="${ids.metal}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#18222a"/><stop offset=".22" stop-color="#8d9aa0"/><stop offset=".42" stop-color="#e8ece8"/><stop offset=".62" stop-color="#697980"/><stop offset=".83" stop-color="#dce4e4"/><stop offset="1" stop-color="#26323a"/></linearGradient>
+      <filter id="${slug}-shadow" x="-40%" y="-30%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.3"/></filter>
+    </defs>`;
+    const label = `<rect x="19" y="15" width="17" height="21" fill="url(#${ids.foil})" stroke="#ead7a4" stroke-width=".6"/><path d="M22 18h11M22 20h8M23 31h9" stroke="#fff0c1" stroke-opacity=".68" stroke-width=".7"/><text x="27.5" y="27" text-anchor="middle" font-size="3.2" fill="#fff0c1" font-family="Georgia">LUMEN</text>`;
+    let art = '';
+    if (kind === 'shape' && value === 'Zylinder') {
+      art = `<ellipse cx="27" cy="40" rx="17" ry="3.5" fill="#000" opacity=".55" filter="url(#${slug}-shadow)"/><path d="M11 11v24c0 3 7 5 16 5s16-2 16-5V11" fill="url(#${ids.side})" stroke="#92a5b0" stroke-width=".7"/><ellipse cx="27" cy="11" rx="16" ry="5" fill="#344b5c" stroke="#d5e0dc" stroke-width=".8"/><ellipse cx="27" cy="12" rx="11" ry="3" fill="#12212b" stroke="#b8c5c6" stroke-width=".5"/><path d="M14 17v16M40 17v16" stroke="#d9e4e6" stroke-opacity=".45"/><rect x="18" y="20" width="18" height="11" rx="1" fill="url(#${ids.foil})" stroke="#eee0bb" stroke-width=".5"/><text x="27" y="26.5" text-anchor="middle" font-size="3.2" fill="#4c3b25" font-family="Georgia">LUMEN</text>`;
+    } else if (kind === 'shape' && value === 'Sortiment') {
+      art = `<ellipse cx="29" cy="41" rx="23" ry="3" fill="#000" opacity=".55" filter="url(#${slug}-shadow)"/><g opacity=".92"><path d="M3 19l9-5 12 3-9 5z" fill="#d5c18b"/><path d="M3 19l12 3v17L3 36z" fill="url(#${ids.body})"/><path d="M15 22l9-5v17l-9 5z" fill="url(#${ids.side})"/></g><g><path d="M19 11l10-6 15 4-10 6z" fill="#a99b73"/><path d="M19 11l15 4v24l-15-4z" fill="url(#${ids.body})" stroke="#d9c58f" stroke-width=".6"/><path d="M34 15l10-6v24l-10 6z" fill="url(#${ids.side})" stroke="#a1b0b4" stroke-width=".5"/><path d="M22 17h9v16h-9z" fill="url(#${ids.foil})"/><text x="26.5" y="25" text-anchor="middle" font-size="2.4" fill="#4c3b25" font-family="Georgia">LUMEN</text><path d="M23 29h7" stroke="#fff2c9" stroke-width=".5"/></g>`;
+    } else {
+      art = `<ellipse cx="29" cy="41" rx="20" ry="3" fill="#000" opacity=".55" filter="url(#${slug}-shadow)"/><path d="M10 12l6-5 27 4-6 5z" fill="#627688" stroke="#aab7bf" stroke-width=".5"/><path d="M10 12l27 4v25l-27-4z" fill="url(#${ids.body})" stroke="#b8c6ce" stroke-width=".7"/><path d="M37 16l6-5v24l-6 6z" fill="url(#${ids.side})" stroke="#7c8e9d" stroke-width=".6"/><path d="M12 14l23 3v21l-23-3z" fill="#10243a" opacity=".78"/><path d="M17 17l16 2v17l-16-2z" fill="url(#${ids.foil})" stroke="#f2e3b8" stroke-width=".6"/><path d="M19 20l12 1M20 31l10 1" stroke="#fff4d0" stroke-opacity=".6" stroke-width=".7"/><text x="25" y="27" text-anchor="middle" font-size="3.3" fill="#fff0bd" font-family="Georgia">AURORA</text>`;
+    }
+    if (kind === 'material') {
+      const looks = {
+        'Matt': ['#b2a27d','#665a44','<path d="M7 9h40M7 14h40M7 19h40" stroke="#fff" stroke-opacity=".08"/><g fill="#f2e9cf" opacity=".32"><circle cx="11" cy="27" r=".5"/><circle cx="18" cy="32" r=".5"/><circle cx="34" cy="25" r=".5"/><circle cx="43" cy="34" r=".5"/></g>'],
+        'Soft-Touch': ['#887c66','#352f29','<path d="M8 11Q28 0 47 12" stroke="#fff" stroke-opacity=".28" stroke-width="4" fill="none"/><path d="M9 34Q25 23 46 35" stroke="#000" stroke-opacity=".24" stroke-width="4" fill="none"/>'],
+        'Seidenmatt': ['#c5b88e','#554932','<path d="M9 10L45 8M8 13L44 11M9 33L44 31M10 36L45 34" stroke="#fff3d0" stroke-opacity=".18" stroke-width=".6"/>'],
+        'Hochglanz': ['#7a5a2c','#17191c','<path d="M4 35L33 4h8L12 39z" fill="#fff" opacity=".36"/><path d="M11 38L39 8" stroke="#fff" stroke-opacity=".75" stroke-width="1.3"/>'],
+        'Metallic': ['#9aa4a6','#202d36','<path d="M4 9h46M4 14h46M4 19h46M4 24h46M4 29h46M4 34h46" stroke="#fff" stroke-opacity=".15" stroke-width=".55"/>'],
+        'Metallicfolie': ['#e1c779','#71521f','<path d="M7 7l12 5-6 7 13 3-6 7 17 10M32 5l-7 9 10 5-8 9 13 10" fill="none" stroke="#fff1b7" stroke-opacity=".38" stroke-width=".8"/>'],
+        'Gebürstetes Metall': ['#aeb6b5','#3c4b50','<path d="M5 10h44M5 12h44M5 16h44M5 18h44M5 22h44M5 26h44M5 30h44M5 34h44" stroke="#edf3ed" stroke-opacity=".28" stroke-width=".45"/>'],
+        'Goldfolie': ['#ffe8a0','#8c6220','<path d="M5 34L19 7l6 8 8-11 13 29-8 5-8-18-8 16z" fill="#fff3c6" opacity=".32"/><path d="M7 36L18 17M40 35L30 13" stroke="#fff5d5" stroke-opacity=".55"/>'],
+        'Silberfolie': ['#edf4f3','#69777d','<path d="M7 35L21 5l6 10 7-11 12 30-7 5-7-18-8 17z" fill="#fff" opacity=".42"/><path d="M8 12h36" stroke="#fff" stroke-opacity=".7"/>'],
+        'Strukturpapier': ['#d7c89e','#857654','<g stroke="#fff4d4" stroke-opacity=".4" stroke-width=".5"><path d="M8 9l8 3m4-5l7 3m7-2l8 4M7 22l10-4m4 8l8-5m6 6l9-4M9 34l9-5m6 7l9-4"/></g><g fill="#473b28" opacity=".3"><circle cx="14" cy="17" r=".6"/><circle cx="31" cy="13" r=".5"/><circle cx="39" cy="30" r=".6"/></g>'],
+        'Prägung': ['#bda86e','#66552f','<rect x="15" y="9" width="24" height="25" rx="2" fill="none" stroke="#fff0bd" stroke-opacity=".75"/><text x="27" y="25" text-anchor="middle" font-size="10" font-family="Georgia" fill="#e6d49d" stroke="#49381d" stroke-width=".35">L</text><path d="M17 33h20" stroke="#ffedb5" stroke-opacity=".42"/>']
+      };
+      const look = looks[value] || looks['Soft-Touch'];
+      const materialGradientId=slug+'-finish';
+      art = `<rect x="4" y="4" width="46" height="38" rx="5" fill="url(#${materialGradientId})" stroke="#c6c0a9" stroke-opacity=".7"/><path d="M6 9Q18 3 34 8T48 9" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>${look[2]}<path d="M8 39h38" stroke="#000" stroke-opacity=".22"/>`;
+      return `<svg viewBox="0 0 54 46" aria-hidden="true">${defs}<defs><linearGradient id="${materialGradientId}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${look[0]}"/><stop offset=".5" stop-color="${look[1]}"/><stop offset="1" stop-color="${look[0]}"/></linearGradient></defs>${art}</svg>`;
+    }
+    if (kind === 'presentation') {
+      const packageShape = `<path d="M27 8l15 6v20l-15 6-15-6V14z" fill="url(#${ids.side})" stroke="#b7c8cb" stroke-width=".7"/><path d="M12 14l15 6 15-6M27 20v20" fill="none" stroke="#dbe1db" stroke-opacity=".62" stroke-width=".7"/><path d="M19 15l8-4 9 4-9 4z" fill="#263a48" stroke="#b1c1c5" stroke-width=".6"/>`;
+      const productShape = `<path d="M7 12l4-3 15 2-4 3z" fill="#8d9daa"/><path d="M7 12l15 2v25L7 37z" fill="url(#${ids.body})" stroke="#d5c58f" stroke-width=".7"/><path d="M22 14l4-3v24l-4 4z" fill="url(#${ids.side})"/><rect x="10" y="17" width="9" height="15" fill="url(#${ids.foil})"/><path d="M11.5 20h6M11.5 28h6" stroke="#fff0c1" stroke-width=".6"/>`;
+      const shadow = `<ellipse cx="27" cy="41" rx="22" ry="2.5" fill="#000" opacity=".5"/>`;
+      const content = value === 'product' ? `${shadow}${productShape}` : value === 'package' ? `${shadow}${packageShape}<path d="M12 14l-2-8 14 6 3 8M42 14l2-8-14 6-3 8" fill="#597180" stroke="#b6c8cb" stroke-width=".7"/>` : `${shadow}<g transform="translate(13 1) scale(.8)">${packageShape}</g><g transform="translate(26 8) scale(.68)">${productShape}</g>`;
+      return `<svg viewBox="0 0 54 46" aria-hidden="true">${defs}${content}</svg>`;
+    }
+    return `<svg viewBox="0 0 54 46" aria-hidden="true">${defs}${art}</svg>`;
+  }
+  function lumenUpgradeProductCards() {
+    if (state.mode !== 'product') return;
+    const side = document.getElementById('sidebar');
+    if (!side) return;
+    const paintPreview=(swatch,kind,value)=>{
+      if(!swatch)return;
+      swatch.classList.add('lumen-svg-preview');swatch.setAttribute('role','img');
+      swatch.setAttribute('aria-label',kind==='material'?'Materialvorschau: '+value:kind==='shape'?'3D-Produktform: '+value:'3D-Anordnung: '+value);
+      swatch.innerHTML=lumenProductPreviewSvg(kind,value);
+    };
+    for(const [selector,kind,value] of [
+      ['[data-shape="Etui"] .swatch','shape','Etui'],['[data-shape="Sortiment"] .swatch','shape','Sortiment'],['[data-shape="Zylinder"] .swatch','shape','Zylinder'],
+      ['[data-arrangement="product"] .swatch','presentation','product'],['[data-arrangement="package"] .swatch','presentation','package'],['[data-arrangement="together"] .swatch','presentation','together']
+    ])paintPreview(side.querySelector(selector),kind,value);
+    side.querySelectorAll('[data-finish]').forEach(button=>paintPreview(button.querySelector('.swatch'),'material',button.dataset.finish));
+  }
+  const lumenSidebarBeforeVisualPreviews=renderSidebar;
+  renderSidebar=function(...args){const result=lumenSidebarBeforeVisualPreviews.apply(this,args);lumenUpgradeProductCards();return result;};
+  const productPreviewStyle=document.createElement('style');productPreviewStyle.id='lumen-real-product-previews';
+  productPreviewStyle.textContent=`
+    .library-card .swatch.lumen-svg-preview{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:48px;box-sizing:border-box;overflow:hidden;border:1px solid #3b4141!important;border-radius:6px;background:radial-gradient(ellipse at 50% 30%,#273234,#101415 72%)!important;box-shadow:inset 0 1px 5px #0009,0 1px 2px #ffffff12}
+    .library-card .swatch.lumen-svg-preview:before,.library-card .swatch.lumen-svg-preview:after{content:none!important;display:none!important}
+    .library-card .swatch.lumen-svg-preview svg{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px #0008)}
+    .library-card[data-shape],.library-card[data-arrangement]{min-height:60px}
+    .library-card[data-finish] .swatch.lumen-svg-preview{height:44px}
+  `;
+  document.head.append(productPreviewStyle);
+  lumenUpgradeProductCards();
+
+  // Keep the Show timeline visible only in its four supported workspaces.
+  const lumenPreviousTimelineVisibilityFinal=lumenSyncShowTimelineVisibility;
+  lumenSyncShowTimelineVisibility=function(...args){
+    lumenPreviousTimelineVisibilityFinal?.apply(this,args);
+    const visible=['billboard','effects','show','render'].includes(state.mode);
+    const app=document.querySelector('.app'),splitter=document.getElementById('timelineSplitter'),timeline=document.querySelector('.app>.bottom');
+    app?.classList.toggle('lumen-show-timeline-hidden',!visible);
+    splitter?.setAttribute('aria-hidden',String(!visible));
+    if(timeline){timeline.setAttribute('aria-hidden',String(!visible));timeline.inert=!visible;}
+    return visible;
+  };
+  lumenSyncShowTimelineVisibility();
+
+  // Replace the clipped playhead height with the full label/row content height.
+  lumenUpdateFilmPlayheadHeight=function(){
+    const marker=document.getElementById('filmPlayhead'),scroller=document.getElementById('filmTimeScroll'),ruler=document.getElementById('filmRuler'),rows=document.getElementById('filmTrackRows'),labels=document.getElementById('filmTrackLabels');
+    if(!marker||!scroller)return;
+    const rowHeight=Math.max(rows?.scrollHeight||0,rows?.getBoundingClientRect?.().height||0);
+    const labelHeight=Math.max(labels?.scrollHeight||0,labels?.getBoundingClientRect?.().height||0);
+    const height=Math.max((ruler?.offsetHeight||25)+rowHeight,labelHeight,scroller.clientHeight||0);
+    marker.style.position='absolute';marker.style.top='0';marker.style.bottom='auto';marker.style.height=height+'px';marker.style.left=(filmEnsureState().playhead*filmEnsureState().zoom)+'px';marker.style.pointerEvents='none';
+  };
+  const lumenFilmResizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>requestAnimationFrame(lumenUpdateFilmPlayheadHeight)):null;
+  ['filmTrackRows','filmTrackLabels','filmRuler'].forEach(id=>{const el=document.getElementById(id);if(el)lumenFilmResizeObserver?.observe(el);});
+  requestAnimationFrame(lumenUpdateFilmPlayheadHeight);
+
+  // Bind category collapse with explicit group IDs and preserve both scroll axes.
+  const lumenPreviousFilmBuildTimelineFinal=filmBuildTimeline;
+  filmBuildTimeline=function(...args){
+    const result=lumenPreviousFilmBuildTimelineFinal.apply(this,args);
+    if(!filmOpen)return result;
+    const f=filmEnsureState(),groups=[...new Set(f.tracks.map(track=>String(track.group||'Weitere')))];
+    const buttons=[...document.querySelectorAll('#filmTrackLabels .film-group-header .film-group-label')];
+    buttons.forEach((button,index)=>{
+      const group=groups[index];if(group===undefined)return;
+      button.dataset.lumenFilmGroup=group;
+      button.onclick=event=>{
+        event.preventDefault();event.stopPropagation();
+        const scroll=document.getElementById('filmTimeScroll'),labels=document.getElementById('filmTrackLabels');
+        const left=scroll?.scrollLeft??f.timelineView?.left??0,top=scroll?.scrollTop??f.timelineView?.top??0;
+        const current=filmEnsureState();current.timelineView={left,top};
+        current.collapsed[group]=current.collapsed[group]!==true;
+        filmCommit();
+        requestAnimationFrame(()=>{const next=document.getElementById('filmTimeScroll'),nextLabels=document.getElementById('filmTrackLabels');if(next){next.scrollLeft=left;next.scrollTop=top;}if(nextLabels)nextLabels.scrollTop=top;filmEnsureState().timelineView={left,top};lumenUpdateFilmPlayheadHeight();});
+      };
+    });
+    return result;
+  };
+  if(filmOpen)filmRender();
+
+  // Route editing shortcuts in capture phase, independently of whichever timeline button has focus.
+  window.addEventListener('keydown',event=>{
+    const overlay=document.getElementById('filmOverlay');
+    const active=!!filmOpen||!!(overlay&&!overlay.classList.contains('hidden'));
+    if(!active)return;
+    const target=event.target||document.activeElement;
+    const editable=!!target?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]')||!!target?.isContentEditable;
+    if(editable)return;
+    const key=String(event.key||'').toLowerCase(),mod=event.ctrlKey||event.metaKey,f=filmEnsureState();
+    const syncSelection=()=>{
+      const ids=[...document.querySelectorAll('#filmTrackRows .film-key.selected')].map(el=>filmKeyId({id:el.dataset.trackId},{id:el.dataset.keyId})).filter(Boolean);
+      if(ids.length)f.selectedKeys=ids;
+      else if(target?.matches?.('.film-key[data-track-id][data-key-id]'))f.selectedKeys=[filmKeyId({id:target.dataset.trackId},{id:target.dataset.keyId})];
+    };
+    if(mod&&key==='a'){
+      event.preventDefault();event.stopImmediatePropagation();f.selectedKeys=f.tracks.flatMap(track=>track.keys.map(item=>filmKeyId(track,item)));if(f.tracks.some(track=>track.keys.length))f.selectedTrackId=f.tracks.find(track=>track.keys.length).id;filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();return;
+    }
+    if(mod&&(key==='c'||key==='x')){
+      syncSelection();if(!f.selectedKeys.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmCopyKeys(key==='x');return;
+    }
+    if(mod&&key==='v'){
+      if(!filmKeyClipboard?.length)return;event.preventDefault();event.stopImmediatePropagation();filmPasteKeys();return;
+    }
+    if(mod&&key==='d'){
+      syncSelection();if(!f.selectedKeys.length)return;event.preventDefault();event.stopImmediatePropagation();filmDuplicateSelectedKeys();lumenSyncFilmKeyToolbar();return;
+    }
+    if(mod&&key==='z'){
+      event.preventDefault();event.stopImmediatePropagation();if(event.shiftKey)document.getElementById('filmRedoTimeline')?.click();else document.getElementById('filmUndoTimeline')?.click();return;
+    }
+    if(mod&&key==='y'){
+      event.preventDefault();event.stopImmediatePropagation();document.getElementById('filmRedoTimeline')?.click();return;
+    }
+    if(key==='delete'||key==='backspace'){
+      syncSelection();if(!f.selectedKeys.length)return;event.preventDefault();event.stopImmediatePropagation();filmDeleteSelectedKeys();lumenSyncFilmKeyToolbar();return;
+    }
+    if(key==='escape'){event.preventDefault();event.stopImmediatePropagation();filmCloseStudio();return;}
+    if(event.code==='Space'){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)filmPlay();}
+  },true);
+
+  // Apply the Show-only light lift after every renderer wrapper has evaluated film keys.
+  const lumenFilmApplyBeforeFinalShowLighting=filmApplyAt;
+  filmApplyAt=function(time,showMode=false){
+    const result=lumenFilmApplyBeforeFinalShowLighting.call(this,time,showMode);
+    if(showMode&&renderer&&camera){
+      if(keyLight){keyLight.intensity=Math.max(Number(keyLight.intensity)||0,3.8);}
+      if(fillLight){fillLight.position.copy(camera.position);fillLight.color.set('#fff5df');fillLight.intensity=Math.max(Number(fillLight.intensity)||0,3.4);}
+      if(rimLight){rimLight.intensity=Math.max(Number(rimLight.intensity)||0,1.9);}
+      renderer.toneMappingExposure=Math.max(Number(renderer.toneMappingExposure)||1,1.52);
+      if(effectRenderer)effectRenderer.toneMappingExposure=Math.max(Number(effectRenderer.toneMappingExposure)||1,1.52);
+      for(const entry of filmBase?.materials||[]){
+        const material=entry.material;
+        if(material?.emissive&&material.color){material.emissive.copy(material.color).multiplyScalar(.17);material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,.65);material.needsUpdate=true;}
+      }
+    }
+    return result;
+  };
+})();
+
 </script>
 <style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
