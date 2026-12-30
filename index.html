@@ -221,7 +221,7 @@ const LUMEN_DEFAULT_TRACKS=[
 function normalizeTrack(raw,n){const kinds=['effect','audio','text','camera'];const kind=kinds.includes(raw?.kind)?raw.kind:'effect';return{id:String(raw?.id||('track-'+n)).slice(0,120),name:String(raw?.name||((kind==='audio'?'Audio':kind==='text'?'Werbetafel':kind==='camera'?'Kamera':'Feuerwerk')+' '+(n+1))).slice(0,80),kind,height:Math.round(safeNum(raw?.height,46,46,100)),volume:safeNum(raw?.volume,1,0,2),muted:false,solo:false,locked:!!raw?.locked,collapsed:false,visible:raw?.visible!==false}}
 function normalizeTimelineTracks(raw,s){let tracks=Array.isArray(raw?.tracks)?raw.tracks.map(normalizeTrack):structuredClone(LUMEN_DEFAULT_TRACKS);const used=new Set();tracks=tracks.filter(t=>{if(used.has(t.id))return false;used.add(t.id);return true});if(!tracks.length)tracks=structuredClone(LUMEN_DEFAULT_TRACKS);const ensure=(kind,legacyIndex)=>{let candidates=tracks.filter(t=>t.kind===kind);if(!candidates.length){const base=normalizeTrack({id:'track-'+kind+'-'+Date.now(),kind,name:kind==='effect'?'Feuerwerk':kind==='audio'?'Audio':kind==='text'?'Werbetafel':'Kamera'},tracks.length);tracks.push(base);candidates=[base]}return candidates[Math.max(0,Math.min(candidates.length-1,legacyIndex))]};for(const c of s.clips){const ix=Math.max(0,Math.round(Number(c.track)||0));const t=tracks.find(x=>x.id===String(c.trackId||'')&&x.kind==='effect')||ensure('effect',ix);c.trackId=t.id;c.muted=!!c.muted}for(const c of s.audioClips){const ix=Math.max(0,Math.round(Number(c.track)||3)-3);const t=tracks.find(x=>x.id===String(c.trackId||'')&&x.kind==='audio')||ensure('audio',ix);c.trackId=t.id;c.muted=!!c.muted}for(const l of s.billboard.layers){const t=tracks.find(x=>x.id===String(l.trackId||'')&&x.kind==='text')||ensure('text',0);l.trackId=t.id}for(const k of s.cameraKeyframes||[]){const t=tracks.find(x=>x.id===String(k.trackId||'')&&x.kind==='camera')||ensure('camera',0);k.trackId=t.id}return tracks}
 
-function normalizeProject(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))raw=initial;const s={...initial,...raw};s.projectVersion=7;s.name=String(raw.name||initial.name).slice(0,120);s.mode=['overview','product','package','billboard','effects','show','render'].includes(raw.mode)?raw.mode:'overview';s.arrangement=['product','package','together'].includes(raw.arrangement)?raw.arrangement:'product';s.product={...initial.product,...(raw.product||{})};s.product.name=String(s.product.name||initial.product.name).slice(0,120);s.product.brand=String(s.product.brand||initial.product.brand).slice(0,120);s.product.titleFont=normalizeLumenFont(s.product.titleFont,initial.product.titleFont);s.product.brandFont=normalizeLumenFont(s.product.brandFont,initial.product.brandFont);s.product.shape=['Etui','Sortiment','Zylinder'].includes(s.product.shape)?s.product.shape:'Etui';s.product.color=safeHex(s.product.color,initial.product.color);s.product.accent=safeHex(s.product.accent,initial.product.accent);s.product.width=safeNum(s.product.width,1,.65,1.4);s.product.height=safeNum(s.product.height,1.15,.7,1.5);s.product.finish=surfaceNames.includes(s.product.finish)?s.product.finish:'Soft-Touch';s.pack={...initial.pack,...(raw.pack||{})};s.pack.name=String(s.pack.name||initial.pack.name).slice(0,120);s.pack.side=pageNames.includes(s.pack.side)?s.pack.side:'Vorderseite';s.pack.color=safeHex(s.pack.color,initial.pack.color);s.pack.accent=safeHex(s.pack.accent,initial.pack.accent);s.pack.style=['Botanisch','Geometrisch','Minimal','Kosmisch'].includes(s.pack.style)?s.pack.style:'Botanisch';s.pack.surface=surfaceNames.includes(s.pack.surface)?s.pack.surface:'Matt';s.pack.opacity=safeNum(s.pack.opacity,100,20,100);s.pack.pageText=Object.fromEntries(pageNames.map(p=>[p,String(raw.pack?.pageText?.[p]||'').slice(0,300)]).filter(([,v])=>v));s.pack.layersByPage={};for(const page of pageNames){const list=raw.pack?.layersByPage?.[page]||(page===s.pack.side&&Array.isArray(raw.pack?.layers)?raw.pack.layers:[]);s.pack.layersByPage[page]=Array.isArray(list)?list.slice(0,80).map(normalizeLayer).filter(Boolean):[]}s.pack.layers=[];if(!s.pack.layersByPage[s.pack.side].some(l=>l.id===s.pack.selectedLayerId))s.pack.selectedLayerId=s.pack.layersByPage[s.pack.side].at(-1)?.id||null;s.pack.directEdit=!!s.pack.directEdit;s.camera={...initial.camera,...(raw.camera||{})};s.camera.position=safeVec3(s.camera.position,initial.camera.position);s.camera.target=safeVec3(s.camera.target,initial.camera.target);s.cameraPresets=Array.isArray(raw.cameraPresets)?raw.cameraPresets.slice(0,16).filter(p=>p&&typeof p==='object').map((p,n)=>({name:String(p.name||('Ansicht '+(n+1))).slice(0,80),position:safeVec3(p.position,initial.camera.position),target:safeVec3(p.target,initial.camera.target)})):[];s.env=['Studio','Nacht','Neutral','Nacht (tiefschwarz)','Nacht (blau)','Landschaft','Seeufer','Stadtsilhouette','Testumgebung'].includes(raw.env)?raw.env:'Nacht (blau)';s.quality=['PREVIEW','HIGH','ULTRA'].includes(raw.quality)?raw.quality:'HIGH';s.autoQuality=raw.autoQuality!==false;s.showPerf=raw.showPerf!==false;s.loop=!!raw.loop;s.favorites=Array.isArray(raw.favorites)?raw.favorites.filter(v=>effectTypeCode[v]!==undefined).slice(0,40):[];s.horizon=safeNum(raw.horizon,0,-1.5,1.5);s.masterVolume=safeNum(raw.masterVolume,.72,0,1);s.billboard={...structuredClone(initial.billboard),...(raw.billboard||{})};s.billboard.preset=String(s.billboard.preset||initial.billboard.preset).slice(0,80);s.billboard.width=safeNum(s.billboard.width,4.8,1.2,12);s.billboard.height=safeNum(s.billboard.height,2.55,.8,8);s.billboard.depth=safeNum(s.billboard.depth,.34,.08,1.5);s.billboard.frameColor=safeHex(s.billboard.frameColor,initial.billboard.frameColor);s.billboard.brightness=safeNum(s.billboard.brightness,1.55,.1,4);s.billboard.pixelPitch=safeNum(s.billboard.pixelPitch,.03,0,.2);s.billboard.position=safeVec3(s.billboard.position,initial.billboard.position,-30,30);s.billboard.rotationY=safeNum(s.billboard.rotationY,-.14,-3.14,3.14);s.billboard.videoData=typeof s.billboard.videoData==='string'&&s.billboard.videoData.length<18000000?s.billboard.videoData:'';s.billboard.videoName=String(s.billboard.videoName||'').slice(0,160);s.billboard.layers=(Array.isArray(s.billboard.layers)?s.billboard.layers:initial.billboard.layers).slice(0,80).map((l,n)=>({id:String(l.id||('billboard-'+n)),name:String(l.name||'Ebene').slice(0,80),type:['text','shape','image'].includes(l.type)?l.type:'text',text:String(l.text||'').slice(0,400),dataURL:typeof l.dataURL==='string'&&l.dataURL.length<7000000?l.dataURL:'',x:safeNum(l.x,.5,0,1),y:safeNum(l.y,.5,0,1),scale:safeNum(l.scale,1,.1,3),fontSize:safeNum(l.fontSize,62,8,220),font:normalizeLumenFont(l.font),color:safeHex(l.color,'#f2d89d'),weight:safeNum(l.weight,600,300,900),align:['left','center','right'].includes(l.align)?l.align:'center',animation:['static','fade','slide','zoom','typewriter','pulse'].includes(l.animation)?l.animation:'static',start:safeNum(l.start,0,0,240),duration:safeNum(l.duration,12,.2,240),animationOffset:safeNum(l.animationOffset,0,0,3600),animationTotalDuration:safeNum(l.animationTotalDuration,Number(l.duration)||12,.2,240),opacity:safeNum(l.opacity,1,0,1),shape:['rect','circle','line'].includes(l.shape)?l.shape:'rect',visible:l.visible!==false,locked:!!l.locked}));s.billboard.selectedLayerId=String(s.billboard.selectedLayerId||s.billboard.layers[0]?.id||'');s.audioClips=(Array.isArray(raw.audioClips)?raw.audioClips:[]).slice(0,100).filter(c=>c&&typeof c==='object').map((c,n)=>({id:String(c.id||('audio-'+n)),name:String(c.name||c.profile||'Audio').slice(0,160),source:c.source==='synth'?'synth':'file',profile:['burst','willow','crackle','whistle','sparkle','ambience'].includes(c.profile)?c.profile:'burst',dataUrl:typeof c.dataUrl==='string'&&c.dataUrl.length<48000000?c.dataUrl:'',sourceOffset:safeNum(c.sourceOffset,0,0,3600),mediaDuration:safeNum(c.mediaDuration,Number(c.sourceOffset||0)+Number(c.duration||1),.1,3600),start:safeNum(c.start,0,0,240),duration:safeNum(c.duration,1,.1,240),track:Math.round(safeNum(c.track,3,3,5)),trackId:String(c.trackId||''),muted:!!c.muted,volume:safeNum(c.volume,.45,0,1),pan:safeNum(c.pan,0,-1,1),fadeIn:safeNum(c.fadeIn,0,0,30),fadeOut:safeNum(c.fadeOut,0,0,30),peaks:Array.isArray(c.peaks)?c.peaks.slice(0,96).map(v=>safeNum(v,.1,0,1)):[]}));s.selectedAudio=raw.selectedAudio?String(raw.selectedAudio):null;s.effectCompositions=Array.isArray(raw.effectCompositions)?raw.effectCompositions.slice(0,30):[];s.effectCamera={...(initial.effectCamera||{}),...(raw.effectCamera||{})};s.effectCamera.position=safeVec3(s.effectCamera.position,[0,.15,12],-40,40);s.effectCamera.target=safeVec3(s.effectCamera.target,[0,0,0],-40,40);s.effectCamera.fov=safeNum(s.effectCamera.fov,54,35,80);s.cameraTimelineBase={position:safeVec3(raw.cameraTimelineBase?.position,s.effectCamera.position,-40,40),target:safeVec3(raw.cameraTimelineBase?.target,s.effectCamera.target,-40,40),fov:safeNum(raw.cameraTimelineBase?.fov,s.effectCamera.fov,35,80)};s.cameraKeyframes=(Array.isArray(raw.cameraKeyframes)?raw.cameraKeyframes:[]).slice(0,2000).filter(k=>k&&typeof k==='object').map((k,n)=>({id:String(k.id||'camera-key-'+n).slice(0,120),name:String(k.name||'Kamera '+(n+1)).slice(0,80),start:safeNum(k.start??k.time,0,0,240),duration:.05,position:safeVec3(k.position,s.effectCamera.position,-40,40),target:safeVec3(k.target,s.effectCamera.target,-40,40),fov:safeNum(k.fov,s.effectCamera.fov,35,80),trackId:String(k.trackId||'camera-main')})).sort((a,b)=>a.start-b.start);s.selectedCameraKeyframe=String(raw.selectedCameraKeyframe||'');s.lightingPreset=['Premium Product Studio','Dark Luxury','Neutral Commercial','Metallic Showcase','Softbox Photography'].includes(raw.lightingPreset)?raw.lightingPreset:'Premium Product Studio';s.lighting={...initial.lighting,...(raw.lighting||{})};for(const key of ['key','fill','rim','top','ambient'])s.lighting[key]=safeNum(s.lighting[key],initial.lighting[key],0,4);for(const key of ['keyPos','fillPos','rimPos','topPos'])s.lighting[key+'']=safeVec3(s.lighting[key],initial.lighting[key],-12,12);for(const key of ['keyColor','fillColor','rimColor','topColor','ambientColor'])s.lighting[key]=safeHex(s.lighting[key],initial.lighting[key]||'#dce6e8');const rawClips=Array.isArray(raw.clips)?raw.clips:initial.clips;s.clips=rawClips.filter(c=>c&&typeof c==='object').slice(0,300).map(normalizeEffectClip);s.selected=s.clips.some(c=>c.id===raw.selected)?raw.selected:s.clips[0]?.id||null;s.tracks=normalizeTimelineTracks(raw,s);s.projectId=String(raw.projectId||'project-default').slice(0,120);s.timelineSelection=Array.isArray(raw.timelineSelection)?raw.timelineSelection.filter(x=>typeof x==='string').slice(0,512):[];s.selectedTrackId=String(raw.selectedTrackId||'');s.playhead=safeNum(raw.playhead,0,0,240);s.playing=false;return s}
+function normalizeProject(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))raw=initial;const s={...initial,...raw};s.projectVersion=7;s.name=String(raw.name||initial.name).slice(0,120);s.mode=['overview','product','package','billboard','effects','show','render'].includes(raw.mode)?raw.mode:'overview';s.arrangement=['product','package','together'].includes(raw.arrangement)?raw.arrangement:'product';s.product={...initial.product,...(raw.product||{})};s.product.name=String(s.product.name||initial.product.name).slice(0,120);s.product.brand=String(s.product.brand||initial.product.brand).slice(0,120);s.product.titleFont=normalizeLumenFont(s.product.titleFont,initial.product.titleFont);s.product.brandFont=normalizeLumenFont(s.product.brandFont,initial.product.brandFont);s.product.shape=['Etui','Sortiment','Zylinder'].includes(s.product.shape)?s.product.shape:'Etui';s.product.color=safeHex(s.product.color,initial.product.color);s.product.accent=safeHex(s.product.accent,initial.product.accent);s.product.width=safeNum(s.product.width,1,.65,1.4);s.product.height=safeNum(s.product.height,1.15,.7,1.5);s.product.finish=surfaceNames.includes(s.product.finish)?s.product.finish:'Soft-Touch';s.pack={...initial.pack,...(raw.pack||{})};s.pack.name=String(s.pack.name||initial.pack.name).slice(0,120);s.pack.side=pageNames.includes(s.pack.side)?s.pack.side:'Vorderseite';s.pack.color=safeHex(s.pack.color,initial.pack.color);s.pack.accent=safeHex(s.pack.accent,initial.pack.accent);s.pack.style=['Botanisch','Geometrisch','Minimal','Kosmisch'].includes(s.pack.style)?s.pack.style:'Botanisch';s.pack.surface=surfaceNames.includes(s.pack.surface)?s.pack.surface:'Matt';s.pack.opacity=safeNum(s.pack.opacity,100,20,100);s.pack.pageText=Object.fromEntries(pageNames.map(p=>[p,String(raw.pack?.pageText?.[p]||'').slice(0,300)]).filter(([,v])=>v));s.pack.layersByPage={};for(const page of pageNames){const list=raw.pack?.layersByPage?.[page]||(page===s.pack.side&&Array.isArray(raw.pack?.layers)?raw.pack.layers:[]);s.pack.layersByPage[page]=Array.isArray(list)?list.slice(0,80).map(normalizeLayer).filter(Boolean):[]}s.pack.layers=[];if(!s.pack.layersByPage[s.pack.side].some(l=>l.id===s.pack.selectedLayerId))s.pack.selectedLayerId=s.pack.layersByPage[s.pack.side].at(-1)?.id||null;s.pack.directEdit=!!s.pack.directEdit;s.camera={...initial.camera,...(raw.camera||{})};s.camera.position=safeVec3(s.camera.position,initial.camera.position);s.camera.target=safeVec3(s.camera.target,initial.camera.target);s.cameraPresets=Array.isArray(raw.cameraPresets)?raw.cameraPresets.slice(0,16).filter(p=>p&&typeof p==='object').map((p,n)=>({name:String(p.name||('Ansicht '+(n+1))).slice(0,80),position:safeVec3(p.position,initial.camera.position),target:safeVec3(p.target,initial.camera.target)})):[];s.env=['Studio','Nacht','Neutral','Nacht (tiefschwarz)','Nacht (blau)','Landschaft','Seeufer','Stadtsilhouette','Testumgebung'].includes(raw.env)?raw.env:'Nacht (blau)';s.quality=['PREVIEW','HIGH','ULTRA'].includes(raw.quality)?raw.quality:'HIGH';s.autoQuality=raw.autoQuality!==false;s.showPerf=raw.showPerf!==false;s.loop=!!raw.loop;s.favorites=Array.isArray(raw.favorites)?raw.favorites.filter(v=>effectTypeCode[v]!==undefined).slice(0,40):[];s.horizon=safeNum(raw.horizon,0,-1.5,1.5);s.masterVolume=safeNum(raw.masterVolume,.72,0,1);s.billboard={...structuredClone(initial.billboard),...(raw.billboard||{})};s.billboard.preset=String(s.billboard.preset||initial.billboard.preset).slice(0,80);s.billboard.width=safeNum(s.billboard.width,4.8,1.2,12);s.billboard.height=safeNum(s.billboard.height,2.55,.8,8);s.billboard.depth=safeNum(s.billboard.depth,.34,.08,1.5);s.billboard.frameColor=safeHex(s.billboard.frameColor,initial.billboard.frameColor);s.billboard.brightness=safeNum(s.billboard.brightness,1.55,.1,4);s.billboard.pixelPitch=safeNum(s.billboard.pixelPitch,.03,0,.2);s.billboard.position=safeVec3(s.billboard.position,initial.billboard.position,-30,30);s.billboard.rotationY=safeNum(s.billboard.rotationY,-.14,-3.14,3.14);s.billboard.videoData=typeof s.billboard.videoData==='string'&&s.billboard.videoData.length<18000000?s.billboard.videoData:'';s.billboard.videoName=String(s.billboard.videoName||'').slice(0,160);s.billboard.layers=(Array.isArray(s.billboard.layers)?s.billboard.layers:initial.billboard.layers).slice(0,80).map((l,n)=>({id:String(l.id||('billboard-'+n)),name:String(l.name||'Ebene').slice(0,80),type:['text','shape','image'].includes(l.type)?l.type:'text',text:String(l.text||'').slice(0,400),dataURL:typeof l.dataURL==='string'&&l.dataURL.length<7000000?l.dataURL:'',x:safeNum(l.x,.5,0,1),y:safeNum(l.y,.5,0,1),scale:safeNum(l.scale,1,.1,3),fontSize:safeNum(l.fontSize,62,8,220),font:normalizeLumenFont(l.font),color:safeHex(l.color,'#f2d89d'),weight:safeNum(l.weight,600,300,900),align:['left','center','right'].includes(l.align)?l.align:'center',animation:['static','fade','slide','zoom','typewriter','pulse'].includes(l.animation)?l.animation:'static',start:safeNum(l.start,0,0,240),duration:safeNum(l.duration,12,.2,240),animationOffset:safeNum(l.animationOffset,0,0,3600),animationTotalDuration:safeNum(l.animationTotalDuration,Number(l.duration)||12,.2,240),opacity:safeNum(l.opacity,1,0,1),shape:['rect','circle','line'].includes(l.shape)?l.shape:'rect',visible:l.visible!==false,locked:!!l.locked,trackId:String(l.trackId||'')}));s.billboard.selectedLayerId=String(s.billboard.selectedLayerId||s.billboard.layers[0]?.id||'');s.audioClips=(Array.isArray(raw.audioClips)?raw.audioClips:[]).slice(0,100).filter(c=>c&&typeof c==='object').map((c,n)=>({id:String(c.id||('audio-'+n)),name:String(c.name||c.profile||'Audio').slice(0,160),source:c.source==='synth'?'synth':'file',profile:['burst','willow','crackle','whistle','sparkle','ambience'].includes(c.profile)?c.profile:'burst',dataUrl:typeof c.dataUrl==='string'&&c.dataUrl.length<48000000?c.dataUrl:'',sourceOffset:safeNum(c.sourceOffset,0,0,3600),mediaDuration:safeNum(c.mediaDuration,Number(c.sourceOffset||0)+Number(c.duration||1),.1,3600),start:safeNum(c.start,0,0,240),duration:safeNum(c.duration,1,.1,240),track:Math.round(safeNum(c.track,3,3,5)),trackId:String(c.trackId||''),muted:!!c.muted,volume:safeNum(c.volume,.45,0,1),pan:safeNum(c.pan,0,-1,1),fadeIn:safeNum(c.fadeIn,0,0,30),fadeOut:safeNum(c.fadeOut,0,0,30),peaks:Array.isArray(c.peaks)?c.peaks.slice(0,96).map(v=>safeNum(v,.1,0,1)):[]}));s.selectedAudio=raw.selectedAudio?String(raw.selectedAudio):null;s.effectCompositions=Array.isArray(raw.effectCompositions)?raw.effectCompositions.slice(0,30):[];s.effectCamera={...(initial.effectCamera||{}),...(raw.effectCamera||{})};s.effectCamera.position=safeVec3(s.effectCamera.position,[0,.15,12],-40,40);s.effectCamera.target=safeVec3(s.effectCamera.target,[0,0,0],-40,40);s.effectCamera.fov=safeNum(s.effectCamera.fov,54,35,80);s.cameraTimelineBase={position:safeVec3(raw.cameraTimelineBase?.position,s.effectCamera.position,-40,40),target:safeVec3(raw.cameraTimelineBase?.target,s.effectCamera.target,-40,40),fov:safeNum(raw.cameraTimelineBase?.fov,s.effectCamera.fov,35,80)};s.cameraKeyframes=(Array.isArray(raw.cameraKeyframes)?raw.cameraKeyframes:[]).slice(0,2000).filter(k=>k&&typeof k==='object').map((k,n)=>({id:String(k.id||'camera-key-'+n).slice(0,120),name:String(k.name||'Kamera '+(n+1)).slice(0,80),start:safeNum(k.start??k.time,0,0,240),duration:.05,position:safeVec3(k.position,s.effectCamera.position,-40,40),target:safeVec3(k.target,s.effectCamera.target,-40,40),fov:safeNum(k.fov,s.effectCamera.fov,35,80),trackId:String(k.trackId||'camera-main')})).sort((a,b)=>a.start-b.start);s.selectedCameraKeyframe=String(raw.selectedCameraKeyframe||'');s.lightingPreset=['Premium Product Studio','Dark Luxury','Neutral Commercial','Metallic Showcase','Softbox Photography'].includes(raw.lightingPreset)?raw.lightingPreset:'Premium Product Studio';s.lighting={...initial.lighting,...(raw.lighting||{})};for(const key of ['key','fill','rim','top','ambient'])s.lighting[key]=safeNum(s.lighting[key],initial.lighting[key],0,4);for(const key of ['keyPos','fillPos','rimPos','topPos'])s.lighting[key+'']=safeVec3(s.lighting[key],initial.lighting[key],-12,12);for(const key of ['keyColor','fillColor','rimColor','topColor','ambientColor'])s.lighting[key]=safeHex(s.lighting[key],initial.lighting[key]||'#dce6e8');const rawClips=Array.isArray(raw.clips)?raw.clips:initial.clips;s.clips=rawClips.filter(c=>c&&typeof c==='object').slice(0,300).map(normalizeEffectClip);s.selected=s.clips.some(c=>c.id===raw.selected)?raw.selected:s.clips[0]?.id||null;s.tracks=normalizeTimelineTracks(raw,s);s.projectId=String(raw.projectId||'project-default').slice(0,120);s.timelineSelection=Array.isArray(raw.timelineSelection)?raw.timelineSelection.filter(x=>typeof x==='string').slice(0,512):[];s.selectedTrackId=String(raw.selectedTrackId||'');s.playhead=safeNum(raw.playhead,0,0,240);s.playing=false;return s}
 try{const savedProject=JSON.parse(localStorage.getItem('lumenStudioProject')||'null');state=normalizeProject(savedProject??initial)}catch(error){console.warn('Gespeichertes Projekt konnte nicht geladen werden; Standardprojekt wird initialisiert.',error);state=normalizeProject(initial)}historyBaseline=structuredClone(state);
 let projectTouched=false,databasePromise=null;function openProjectDb(){if(databasePromise)return databasePromise;if(!('indexedDB'in window))return Promise.resolve(null);databasePromise=new Promise(resolve=>{const req=indexedDB.open('LumenStudioProjects',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('projects'))db.createObjectStore('projects',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null)});return databasePromise}
 async function saveIndexedDb(){try{const db=await openProjectDb();if(!db)return false;return await new Promise(resolve=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({id:'active',updated:Date.now(),state:structuredClone(state)});tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false)})}catch{return false}}
@@ -4273,6 +4273,455 @@ document.head.append(lumenFilmFixStylesV9);
 
 /* End Lumen Studio comprehensive upgrade v1.1 */
 
+
+/* Lumen Studio – final integration refinements */
+(function lumenFinalIntegrationRefinements(){
+  'use strict';
+
+  // -------------------------------------------------------------------------
+  // 1) Film intro renderer: use the same Three.js color pipeline as the editor.
+  // -------------------------------------------------------------------------
+  const rendererLookKeys = ['toneMapping','outputColorSpace','toneMappingExposure','localClippingEnabled','sortObjects','physicallyCorrectLights','useLegacyLights'];
+  let savedEffectRendererLook = null;
+  function captureRendererLook(r){
+    const o={};
+    for(const k of rendererLookKeys)if(k in r)o[k]=r[k];
+    if(r.shadowMap)o.shadowMap={enabled:r.shadowMap.enabled,type:r.shadowMap.type,autoUpdate:r.shadowMap.autoUpdate,needsUpdate:r.shadowMap.needsUpdate};
+    return o;
+  }
+  function applyRendererLook(from,to){
+    if(!from||!to)return;
+    for(const k of rendererLookKeys)if(k in from && k in to){try{to[k]=from[k]}catch{}}
+    if(from.shadowMap&&to.shadowMap){to.shadowMap.enabled=from.shadowMap.enabled;to.shadowMap.type=from.shadowMap.type;to.shadowMap.autoUpdate=from.shadowMap.autoUpdate;to.shadowMap.needsUpdate=true}
+  }
+  function restoreRendererLook(to,snapshot){
+    if(!to||!snapshot)return;
+    for(const k of rendererLookKeys)if(k in snapshot){try{to[k]=snapshot[k]}catch{}}
+    if(snapshot.shadowMap&&to.shadowMap){Object.assign(to.shadowMap,snapshot.shadowMap);to.shadowMap.needsUpdate=true}
+  }
+  const lumenBaseFilmIntroRender = filmRenderShowIntro;
+  filmRenderShowIntro = function(...args){
+    const intro=state.filmStudio?.intro;
+    const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    const active=!!intro?.enabled && ['effects','show','render'].includes(state.mode) && track?.visible!==false &&
+      Number(state.playhead)>=Math.max(0,Number(intro.start)||0) && Number(state.playhead)<Math.max(0,Number(intro.start)||0)+Math.max(.1,Number(intro.duration)||8);
+    if(active && renderer && effectRenderer){
+      if(!savedEffectRendererLook)savedEffectRendererLook=captureRendererLook(effectRenderer);
+      applyRendererLook(renderer,effectRenderer);
+    }
+    let result;
+    try{result=lumenBaseFilmIntroRender.apply(this,args)}
+    finally{
+      if(!active && savedEffectRendererLook){restoreRendererLook(effectRenderer,savedEffectRendererLook);savedEffectRendererLook=null}
+    }
+    return result;
+  };
+
+  // -------------------------------------------------------------------------
+  // 2) Persistent state defaults: preset favorites and hideable locked intro row.
+  // -------------------------------------------------------------------------
+  const lumenBaseFilmEnsureState = filmEnsureState;
+  filmEnsureState = function(...args){
+    const f=lumenBaseFilmEnsureState.apply(this,args);
+    if(!Array.isArray(f.presetFavorites))f.presetFavorites=[];
+    f.presetFavorites=[...new Set(f.presetFavorites.map(String))];
+    if(!f.intro||typeof f.intro!=='object')f.intro={enabled:false,start:0,duration:8,syncIgnition:true,transition:'gold-flash'};
+    f.intro.trackHidden=!!f.intro.trackHidden;
+    if(!f.timelineView||typeof f.timelineView!=='object')f.timelineView={left:0,top:0};
+    f.timelineView.left=Math.max(0,Number(f.timelineView.left)||0);
+    f.timelineView.top=Math.max(0,Number(f.timelineView.top)||0);
+    return f;
+  };
+
+  // -------------------------------------------------------------------------
+  // 3) Film Studio-only undo/redo history for keyframe/timeline editing.
+  // -------------------------------------------------------------------------
+  let filmUndoStackLocal=[];
+  let filmRedoStackLocal=[];
+  let filmHistoryBaseline=null;
+  let filmHistoryApplying=false;
+  function filmHistorySnapshot(){
+    const f=filmEnsureState();
+    return structuredClone({
+      duration:f.duration,playhead:f.playhead,zoom:f.zoom,trackHeight:f.trackHeight,snap:f.snap,loop:f.loop,
+      range:f.range,collapsed:f.collapsed,selectedTrackId:f.selectedTrackId,selectedKeys:f.selectedKeys,
+      tracks:f.tracks,intro:f.intro
+    });
+  }
+  function filmHistoryApply(snapshot){
+    const f=filmEnsureState();
+    Object.assign(f,structuredClone(snapshot));
+    filmHistoryApplying=true;
+    try{lumenBaseFilmCommit.call(this)}finally{filmHistoryApplying=false}
+    filmHistoryBaseline=filmHistorySnapshot();
+    filmUndoStackLocal=filmUndoStackLocal.slice(-100);
+  }
+  const lumenBaseFilmCommit = filmCommit;
+  filmCommit = function(...args){
+    const before=filmHistoryBaseline?structuredClone(filmHistoryBaseline):filmHistorySnapshot();
+    const result=lumenBaseFilmCommit.apply(this,args);
+    const after=filmHistorySnapshot();
+    if(!filmHistoryApplying && JSON.stringify(before)!==JSON.stringify(after)){
+      filmUndoStackLocal.push(before);
+      if(filmUndoStackLocal.length>100)filmUndoStackLocal.shift();
+      filmRedoStackLocal.length=0;
+    }
+    filmHistoryBaseline=after;
+    return result;
+  };
+  function filmUndoLocal(){
+    if(!filmUndoStackLocal.length){toast('Keine Filmstudio-Bearbeitung zum Rückgängigmachen');return}
+    const current=filmHistorySnapshot(),previous=filmUndoStackLocal.pop();
+    filmRedoStackLocal.push(current);filmHistoryApply(previous);filmRender();filmApplyAt(filmEnsureState().playhead);
+  }
+  function filmRedoLocal(){
+    if(!filmRedoStackLocal.length){toast('Keine Filmstudio-Bearbeitung zum Wiederholen');return}
+    const current=filmHistorySnapshot(),next=filmRedoStackLocal.pop();
+    filmUndoStackLocal.push(current);filmHistoryApply(next);filmRender();filmApplyAt(filmEnsureState().playhead);
+  }
+  function filmResetTimelineLocal(){
+    if(!confirm('Alle Keyframe-Bearbeitungen der Produktinszenierung zurücksetzen? Die Standard-Animationsspuren werden wiederhergestellt.'))return;
+    const f=filmEnsureState(),duration=f.duration||12,defs=filmDefaultState();
+    f.tracks=structuredClone(defs.tracks);
+    const factor=duration/12;
+    for(const tr of f.tracks)for(const k of tr.keys)k.time=filmClamp(k.time*factor,0,duration);
+    f.playhead=0;f.selectedTrackId=filmTrackByPath('camera.position')?.id||f.tracks[0]?.id||'';
+    f.selectedKeys=[];f.collapsed={};f.userEdited=false;f.presetName='';
+    filmCommit();toast('Produktfilm-Timeline auf Standard-Keyframes zurückgesetzt');
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) Preset favorites. Favorites are promoted to the top; descriptions removed.
+  // -------------------------------------------------------------------------
+  const lumenBaseFilmPreset = filmPreset;
+  filmPreset = function(name,...args){
+    const f=filmEnsureState();f.presetName=String(name||'');
+    const result=lumenBaseFilmPreset.call(this,name,...args);
+    f.presetName=String(name||'');
+    return result;
+  };
+  filmRenderPresetList = function(){
+    const list=document.getElementById('filmPresetList');if(!list)return;
+    const f=filmEnsureState();
+    const category=document.getElementById('filmPresetCategory')?.value||'Alle Kategorien';
+    const term=(document.getElementById('filmPresetSearch')?.value||'').trim().toLowerCase();
+    const favorites=new Set(f.presetFavorites||[]);
+    const found=FILM_PRO_PRESETS.filter(p=>(category==='Alle Kategorien'||p.category===category)&&(!term||(p.name+' '+p.description+' '+p.category).toLowerCase().includes(term)));
+    found.sort((a,b)=>Number(favorites.has(b.name))-Number(favorites.has(a.name))||a.name.localeCompare(b.name,'de'));
+    const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    list.innerHTML=found.length?found.map(p=>{
+      const active=f.presetName===p.name,star=favorites.has(p.name),swatches=(p.colors||[]).map(c=>'<i style="background:'+escHtml(c)+'"></i>').join('');
+      return '<div class="lumen-film-preset '+(active?'active':'')+'" data-preset-row="'+escHtml(p.name)+'">'+
+        '<button type="button" class="lumen-film-preset-apply" data-film-apply="'+escHtml(p.name)+'">'+
+          '<span class="film-route-preview"><svg viewBox="0 0 100 74" aria-hidden="true"><path d="'+filmPresetPathSvg(p)+'"/></svg></span>'+
+          '<span class="lumen-film-preset-copy"><b>'+escHtml(p.name)+'</b><span class="lumen-film-preset-meta">'+escHtml(p.category||'Inszenierung')+'</span><span class="film-swatches">'+swatches+'</span>'+(active?'<em class="lumen-film-active">✓ AKTIV</em>':'')+'</span></button>'+
+        '<button type="button" class="lumen-film-preset-fav '+(star?'is-favorite':'')+'" data-film-favorite="'+escHtml(p.name)+'" aria-label="'+(star?'Favorit entfernen':'Als Favorit markieren')+'" aria-pressed="'+star+'">'+(star?'★':'☆')+'</button></div>';
+    }).join(''):'<div class="film-empty">Keine passende Inszenierung gefunden.</div>';
+    list.querySelectorAll('[data-film-apply]').forEach(button=>button.addEventListener('click',()=>filmPreset(button.dataset.filmApply)));
+    list.querySelectorAll('[data-film-favorite]').forEach(button=>button.addEventListener('click',e=>{
+      e.stopPropagation();const name=button.dataset.filmFavorite,arr=filmEnsureState().presetFavorites;
+      if(arr.includes(name))filmEnsureState().presetFavorites=arr.filter(x=>x!==name);else filmEnsureState().presetFavorites=[...arr,name];
+      save(true);filmRenderPresetList();
+    }));
+  };
+
+  // -------------------------------------------------------------------------
+  // 5) Free camera in Film Studio. The key button stores the current XYZ and target.
+  // -------------------------------------------------------------------------
+  let productCameraBeforeFilm=null;
+  const lumenBaseFilmOpen = filmOpenStudio;
+  filmOpenStudio = function(...args){
+    if(!filmOpen && camera && orbit)productCameraBeforeFilm={position:camera.position.toArray(),target:orbit.target.toArray(),fov:camera.fov};
+    const result=lumenBaseFilmOpen.apply(this,args);
+    if(filmOpen){if(orbit)orbit.enabled=!filmPlayRaf;filmHistoryBaseline=filmHistorySnapshot();}
+    return result;
+  };
+  const lumenBaseFilmClose = filmCloseStudio;
+  filmCloseStudio = function(...args){
+    const wasOpen=filmOpen,result=lumenBaseFilmClose.apply(this,args);
+    if(wasOpen&&productCameraBeforeFilm&&camera&&orbit){
+      camera.position.fromArray(productCameraBeforeFilm.position);camera.fov=productCameraBeforeFilm.fov||camera.fov;camera.updateProjectionMatrix();
+      orbit.target.fromArray(productCameraBeforeFilm.target);camera.lookAt(orbit.target);orbit.enabled=true;orbit.update();
+      state.camera={position:productCameraBeforeFilm.position.slice(),target:productCameraBeforeFilm.target.slice()};
+      productCameraBeforeFilm=null;save(true);invalidateRender();
+    }
+    return result;
+  };
+  const lumenBaseFilmPlay=filmPlay;
+  filmPlay=function(...args){
+    if(orbit)orbit.enabled=false;
+    const result=lumenBaseFilmPlay.apply(this,args);
+    if(filmOpen&&!filmPlayRaf&&orbit)orbit.enabled=true;
+    return result;
+  };
+  const lumenBaseFilmStop=filmStop;
+  filmStop=function(...args){
+    const result=lumenBaseFilmStop.apply(this,args);
+    if(filmOpen&&orbit)orbit.enabled=true;
+    return result;
+  };
+  function lumenStoreFilmCameraKeyframe(){
+    if(!filmOpen||!camera)return;
+    const f=filmEnsureState(),time=filmSnap(f.playhead),position=camera.position.toArray(),target=orbit?.target?.toArray?.()||[0,0,0];
+    const upsert=(path,value)=>{
+      const tr=filmTrackByPath(path);if(!tr)return null;
+      let key=tr.keys.find(k=>Math.abs(k.time-time)<.0001);
+      if(!key){key={id:makeProjectId(),time,value:structuredClone(value),ease:'easeInOut'};tr.keys.push(key)}else key.value=structuredClone(value);
+      tr.keys.sort((a,b)=>a.time-b.time);return key;
+    };
+    const posTrack=filmTrackByPath('camera.position'),targetTrack=filmTrackByPath('camera.target');
+    const posKey=upsert('camera.position',position),targetKey=upsert('camera.target',target);
+    if(posTrack&&posKey){f.selectedTrackId=posTrack.id;f.selectedKeys=[filmKeyId(posTrack,posKey)];if(targetTrack&&targetKey)f.selectedKeys.push(filmKeyId(targetTrack,targetKey));}
+    f.userEdited=true;filmCommit();toast('Kameraposition und Blickziel als Keyframe gespeichert');
+  }
+  document.getElementById('filmAddKey')?.addEventListener('click',e=>{
+    e.preventDefault();e.stopImmediatePropagation();lumenStoreFilmCameraKeyframe();
+  },true);
+
+  // -------------------------------------------------------------------------
+  // 6) Lock/grey/hide the native product-film lane in the main Show timeline.
+  // -------------------------------------------------------------------------
+  function lumenSetNativeFilmTrackLocked(){
+    const tr=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    if(tr){tr.id='track-product-film';tr.kind='film';tr.name='Produktfilm · Native 3D';tr.locked=true;if(tr.visible===undefined)tr.visible=true;}
+    return tr||null;
+  }
+  const lumenBaseEnsureIntroTrack=lumenEnsureProductFilmTrack;
+  lumenEnsureProductFilmTrack=function(...args){const tr=lumenBaseEnsureIntroTrack.apply(this,args);return lumenSetNativeFilmTrackLocked()||tr};
+  function lumenApplyNativeFilmTrackUI(){
+    const f=filmEnsureState(),hidden=!!f.intro.trackHidden,tr=lumenSetNativeFilmTrackLocked();
+    const id=tr?.id||'track-product-film';
+    const label=document.querySelector('#trackLabels [data-track-id="'+id+'"]');
+    const row=document.querySelector('#trackArea .track-row[data-track-id="'+id+'"]');
+    for(const node of [label,row])if(node){node.classList.add('lumen-film-track-locked');node.style.display=hidden?'none':'';node.setAttribute('aria-disabled','true');node.title='Automatische Native-3D-Vorspannspur · Bearbeitung gesperrt';}
+    if(label)label.querySelectorAll('button.track-tool').forEach(b=>{b.disabled=true;b.setAttribute('aria-disabled','true');b.title='Diese automatisch erzeugte Spur ist gesperrt'});
+    const clip=row?.querySelector('.film-intro-clip');if(clip){clip.classList.add('lumen-film-intro-locked');clip.style.display=hidden?'none':'';clip.style.filter='grayscale(1)';clip.style.opacity='.48';clip.style.cursor='not-allowed';clip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation()},true)}
+  }
+  const lumenBaseRenderTrackLabels=renderTrackLabels;
+  renderTrackLabels=function(...args){const r=lumenBaseRenderTrackLabels.apply(this,args);lumenSetNativeFilmTrackLocked();lumenApplyNativeFilmTrackUI();return r};
+  const lumenBaseRenderMainTimeline=renderTimeline;
+  renderTimeline=function(...args){lumenSetNativeFilmTrackLocked();const r=lumenBaseRenderMainTimeline.apply(this,args);lumenApplyNativeFilmTrackUI();return r};
+  const lumenBaseTrackAction=trackAction;
+  trackAction=function(id,action,...args){if(String(id)==='track-product-film'){toast('Die Native-3D-Produktfilmspur wird automatisch verwaltet und ist gesperrt.');return}return lumenBaseTrackAction.call(this,id,action,...args)};
+  const lumenBaseDeleteTrack=deleteTrack;
+  deleteTrack=function(id,...args){if(String(id)==='track-product-film')return;return lumenBaseDeleteTrack.call(this,id,...args)};
+  const lumenBaseDuplicateTrack=duplicateTrack;
+  duplicateTrack=function(id,...args){if(String(id)==='track-product-film')return;return lumenBaseDuplicateTrack.call(this,id,...args)};
+
+  function lumenEnsureIntroHideControl(){
+    if(!filmOpen)return;
+    const panel=document.querySelector('.film-inspector-pane');
+    const anchor=document.getElementById('filmIntroDuration')?.closest('label');
+    if(!panel||!anchor)return;
+    let wrapper=document.getElementById('filmNativeTrackVisibilityControl');
+    if(!wrapper){
+      wrapper=document.createElement('label');wrapper.id='filmNativeTrackVisibilityControl';wrapper.className='film-check lumen-film-track-visibility';
+      wrapper.innerHTML='<input id="filmNativeTrackVisibility" type="checkbox"><span>Native-3D-Spur in der Haupt-Timeline ausblenden</span>';
+      anchor.insertAdjacentElement('afterend',wrapper);
+      wrapper.querySelector('input').addEventListener('change',e=>{
+        filmEnsureState().intro.trackHidden=e.target.checked;
+        changed(false);renderTimeline();filmRender();
+      });
+    }
+    wrapper.querySelector('input').checked=!!filmEnsureState().intro.trackHidden;
+  }
+  const lumenBaseFilmRender=filmRender;
+  filmRender=function(...args){const result=lumenBaseFilmRender.apply(this,args);lumenEnsureIntroHideControl();return result};
+  const lumenBaseRenderSidebar=renderSidebar;
+  renderSidebar=function(...args){
+    const result=lumenBaseRenderSidebar.apply(this,args);
+    const side=document.getElementById('sidebar');
+    if(side){
+      side.querySelectorAll('.render-note').forEach(n=>{if(/Vorlagen werden aus MP3-Dateien neben der index\.html geladen/i.test(n.textContent||''))n.remove()});
+      if(state.mode==='show'){
+        const box=side.querySelector('.film-show-card');
+        if(box&&!box.querySelector('#filmNativeTrackVisibilitySidebar')){
+          const label=document.createElement('label');label.className='film-check lumen-film-track-visibility';label.style.display='flex';label.style.gap='7px';label.style.marginTop='9px';
+          label.innerHTML='<input id="filmNativeTrackVisibilitySidebar" type="checkbox"><span>Native-3D-Spur in Timeline ausblenden</span>';
+          box.append(label);label.querySelector('input').checked=!!filmEnsureState().intro.trackHidden;
+          label.querySelector('input').addEventListener('change',e=>{filmEnsureState().intro.trackHidden=e.target.checked;changed(false);renderTimeline();renderSidebar()});
+        }
+      }
+    }
+    return result;
+  };
+  const lumenBaseRenderNav=renderNav;
+  renderNav=function(...args){const r=lumenBaseRenderNav.apply(this,args);const cap=document.getElementById('canvasCaption');if(cap&&/Master[- ]Show\s*\/\s*deterministische Timeline/i.test(cap.textContent||''))cap.textContent='';return r};
+
+  // -------------------------------------------------------------------------
+  // 7) Remove the Medien button from the main timeline toolbar.
+  const lumenBaseEnsureTimelineExtras=lumenEnsureTimelineExtras;
+  lumenEnsureTimelineExtras=function(...args){const r=lumenBaseEnsureTimelineExtras.apply(this,args);document.getElementById('lumenMediaBtn')?.remove();return r};
+  document.getElementById('lumenMediaBtn')?.remove();
+
+  // -------------------------------------------------------------------------
+  // 8) Ensure billboard layer track IDs survive normalization and never overlap
+  //    vertically on the same text track, including after reload/import.
+  // -------------------------------------------------------------------------
+  function lumenNormalizeBillboardLanes(project,tracks){
+    if(!project?.billboard||!Array.isArray(project.billboard.layers)||!Array.isArray(tracks))return false;
+    let textTracks=tracks.filter(t=>t.kind==='text');
+    if(!textTracks.length){const t=normalizeTrack({id:'track-text-auto-1',kind:'text',name:'Werbetafel 1',height:46,volume:1,visible:true},tracks.length);tracks.push(t);textTracks=[t]}
+    const assigned=new Map();for(const t of textTracks)assigned.set(t.id,[]);
+    const layers=[...project.billboard.layers].sort((a,b)=>(Number(a.start)||0)-(Number(b.start)||0)||String(a.id).localeCompare(String(b.id)));
+    const overlaps=(list,start,end)=>list.some(x=>start<x.end-.001&&end>x.start+.001);
+    let created=0,changedLane=false;
+    for(const layer of layers){
+      const start=Math.max(0,Number(layer.start)||0),end=start+Math.max(.2,Number(layer.duration)||1);
+      const preferred=textTracks.find(t=>t.id===String(layer.trackId||''));
+      let target=preferred&& !overlaps(assigned.get(preferred.id)||[],start,end)?preferred:null;
+      if(!target)target=textTracks.find(t=>!overlaps(assigned.get(t.id)||[],start,end))||null;
+      if(!target){
+        let id;do{id='track-text-auto-'+(++created)}while(tracks.some(t=>t.id===id));
+        target=normalizeTrack({id,kind:'text',name:'Werbetafel '+(textTracks.length+1),height:46,volume:1,visible:true},tracks.length);
+        tracks.push(target);textTracks.push(target);assigned.set(target.id,[]);
+      }
+      if(layer.trackId!==target.id){layer.trackId=target.id;changedLane=true}
+      assigned.get(target.id).push({start,end,id:layer.id});
+    }
+    return changedLane;
+  }
+  // Keep the layer's stored trackId in the project normalizer (it was previously dropped).
+  // The initializer source is already executed, but wrapping normalizeProject
+  // ensures lane allocation is repeated on subsequent project imports.
+  const lumenBaseNormalizeProject=normalizeProject;
+  normalizeProject=function(raw,...args){
+    const project=lumenBaseNormalizeProject.call(this,raw,...args);
+    try{lumenNormalizeBillboardLanes(project,project.tracks)}catch(error){console.warn('Werbetafel-Spurzuordnung konnte nicht normalisiert werden:',error)}
+    return project;
+  };
+  try{const altered=lumenNormalizeBillboardLanes(state,state.tracks);if(altered){save(true);renderTimeline()}}catch(error){console.warn('Werbetafel-Spuren konnten nicht angeordnet werden:',error)}
+
+  // -------------------------------------------------------------------------
+  // 9) Group movement: move every selected member together, including to a new
+  //    compatible track under the pointer. The original effect/audio/text data
+  //    and same-kind restrictions are preserved.
+  // -------------------------------------------------------------------------
+  if(typeof lumenBaseTimelineClipElementV7==='function'){
+    timelineClipElement=function(item,kind,selected=false){
+      const el=lumenBaseTimelineClipElementV7.call(this,item,kind,selected);
+      const key=itemKey(kind,item),group=(state.timelineGroups||[]).find(g=>Array.isArray(g.keys)&&g.keys.includes(key)&&g.keys.length>1);
+      if(!group)return el;
+      el.classList.add('lumen-grouped-clip');el.dataset.groupId=group.id;
+      el.addEventListener('pointerdown',e=>{
+        if(e.button!==0||e.target.closest('.clip-trim'))return;
+        const members=group.keys.map(k=>({key:k,kind:k.split('|')[0],item:trackForKey(k)}))
+          .filter(x=>x.item&&x.kind===kind&&!getTrackFor(x.item,x.kind)?.locked);
+        if(members.length<2)return;
+        e.preventDefault();e.stopImmediatePropagation();
+        state.timelineSelection=members.map(x=>x.key);
+        const pointerId=e.pointerId,x0=e.clientX,y0=e.clientY;
+        const starts=members.map(x=>Number(x.item.start)||0);
+        const originalTrackIds=members.map(x=>x.item.trackId||getTrackFor(x.item,x.kind)?.id||'');
+        let moved=false,destination=null;
+        const nodes=members.map(x=>document.querySelector('#trackArea .clip[data-kind="'+x.kind+'"][data-id="'+CSS.escape(String(x.item.id))+'"]'));
+        const returnNodes=()=>members.forEach((m,i)=>{
+          const original=document.querySelector('#trackArea .track-row[data-track-id="'+CSS.escape(String(originalTrackIds[i]))+'"]');
+          if(original&&nodes[i]){original.append(nodes[i]);nodes[i].dataset.trackId=originalTrackIds[i]}
+        });
+        const move=ev=>{
+          if(pointerId!=null&&ev.pointerId!==pointerId)return;
+          const dx=(ev.clientX-x0)/timelineZoom;
+          if(Math.abs(dx)<.01&&Math.abs(ev.clientY-y0)<3&&!moved)return;
+          moved=true;
+          const shift=snapTime(Math.max(0,starts[0]+dx))-starts[0];
+          members.forEach((m,i)=>{m.item.start=Math.max(0,starts[i]+shift);if(nodes[i])nodes[i].style.left=(m.item.start*timelineZoom)+'px'});
+          const targetRow=[...document.querySelectorAll('#trackArea .track-row')].find(row=>{const r=row.getBoundingClientRect();return ev.clientY>=r.top&&ev.clientY<r.bottom});
+          const candidate=targetRow?state.tracks.find(t=>t.id===targetRow.dataset.trackId):null;
+          if(candidate&&candidate.kind===kind&&!candidate.locked){
+            destination=candidate;
+            members.forEach((m,i)=>{if(nodes[i]){targetRow.append(nodes[i]);nodes[i].dataset.trackId=candidate.id}});
+          }else{destination=null;returnNodes()}
+        };
+        const up=ev=>{
+          if(pointerId!=null&&ev.pointerId!==pointerId)return;
+          window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',up,true);
+          try{el.releasePointerCapture(pointerId)}catch{}
+          if(moved){
+            if(destination&&destination.kind===kind){members.forEach(m=>setTrackLegacy(m.item,m.kind,destination))}
+            else members.forEach((m,i)=>{const original=state.tracks.find(t=>t.id===originalTrackIds[i]);if(original)setTrackLegacy(m.item,m.kind,original)});
+            changed(false);toast(destination?'Gruppe auf Spur „'+destination.name+'“ verschoben':'Gruppe verschoben');
+          }else returnNodes();
+        };
+        try{el.setPointerCapture(pointerId)}catch{}
+        window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
+      },true);
+      return el;
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 10) State the timeline help/note cleanups and CSS polish.
+  // -------------------------------------------------------------------------
+  const style=document.createElement('style');style.id='lumen-final-refinements-style';style.textContent=`
+    .lumen-film-preset{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:7px;align-items:stretch;min-height:98px;padding:7px;border:1px solid #2c3334;border-radius:8px;background:linear-gradient(145deg,#171c1e,#101416);transition:border-color .15s,background .15s,transform .15s}
+    .lumen-film-preset.active{border-color:#d6b66e;background:linear-gradient(145deg,#30291d,#171a1a);box-shadow:inset 0 0 0 1px #d6b66e55,0 0 12px #d6b66e22}
+    .lumen-film-preset-apply{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:11px;width:100%;min-width:0;padding:5px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+    .lumen-film-preset-apply .film-route-preview{height:80px}
+    .lumen-film-preset-copy{display:grid;gap:7px;align-content:center;min-width:0}
+    .lumen-film-preset-copy>b{color:#ead9af;font:14px/1.2 Georgia,serif;overflow-wrap:anywhere}
+    .lumen-film-preset-meta{font-size:10px;color:#99a5a4;letter-spacing:.08em;text-transform:uppercase}
+    .lumen-film-preset-copy .film-swatches{display:flex;gap:4px}
+    .lumen-film-preset-copy .film-swatches i{width:15px;height:7px;border-radius:3px}
+    .lumen-film-active{justify-self:start;padding:3px 6px;border-radius:4px;background:#d0ad61;color:#171511;font:700 8px Inter,Arial,sans-serif;letter-spacing:.08em}
+    .lumen-film-preset-fav{border:1px solid #3b4141;border-radius:6px;background:#15191a;color:#aab0ad;font-size:21px;cursor:pointer}
+    .lumen-film-preset-fav.is-favorite{border-color:#b99757;background:#292319;color:#f0d48b}
+    .lumen-film-preset-fav:hover{border-color:#d3b36c;color:#ffe8b0}
+    .film-preset-list{gap:9px!important}
+    .film-preset-card small,.film-preset-copy>small{display:none!important}
+    .film-timeline-toolbar .lumen-film-history{display:flex;gap:5px;align-items:center}
+    .film-timeline-toolbar .lumen-film-history button{min-width:34px;height:29px;border:1px solid #3b4140;border-radius:5px;background:#171c1d;color:#e3d2a7;cursor:pointer}
+    .film-timeline-toolbar .lumen-film-history button:disabled{opacity:.35;cursor:not-allowed}
+    .film-inspector-actions #filmResetTimeline{border-color:#8b6749;color:#e7c8a4}
+    .lumen-film-track-locked{filter:grayscale(1);opacity:.45!important;cursor:not-allowed!important}
+    .lumen-film-track-locked .track-tool{opacity:.25!important;pointer-events:none!important}
+    .film-intro-clip.lumen-film-intro-locked{filter:grayscale(1)!important;opacity:.46!important;cursor:not-allowed!important}
+    .lumen-film-track-visibility{display:flex!important;align-items:center;gap:8px;margin-top:10px;padding:8px;border:1px solid #343a39;border-radius:5px;background:#15191a;color:#aeb6b2;font-size:10px}
+    @media(max-width:760px){.lumen-film-preset-apply{grid-template-columns:64px minmax(0,1fr)}.lumen-film-preset-apply .film-route-preview{height:64px}.lumen-film-preset-copy>b{font-size:12px}}
+  `;document.head.append(style);
+
+  // Film-only undo/redo UI. Existing sidebar actions and timeline toolbar share one history.
+  document.getElementById('filmUndo')?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();filmUndoLocal()},true);
+  document.getElementById('filmRedo')?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();filmRedoLocal()},true);
+  const filmToolbar=document.querySelector('.film-timeline-toolbar');
+  if(filmToolbar&&!filmToolbar.querySelector('.lumen-film-history')){
+    const group=document.createElement('div');group.className='lumen-film-history';group.innerHTML='<button type="button" id="filmUndoTimeline" title="Filmstudio rückgängig">↶</button><button type="button" id="filmRedoTimeline" title="Filmstudio wiederholen">↷</button>';
+    filmToolbar.insertBefore(group,filmToolbar.children[1]||null);
+    group.querySelector('#filmUndoTimeline').onclick=filmUndoLocal;group.querySelector('#filmRedoTimeline').onclick=filmRedoLocal;
+  }
+  const lumenBaseFilmRenderInspector=filmRenderInspector;
+  filmRenderInspector=function(...args){
+    const result=lumenBaseFilmRenderInspector.apply(this,args);
+    const actions=document.querySelector('#filmInspector .film-inspector-actions');
+    if(actions&&!actions.querySelector('#filmResetTimeline')){
+      const reset=document.createElement('button');reset.id='filmResetTimeline';reset.type='button';reset.className='film-button ghost';reset.textContent='↺ Timeline zurücksetzen';reset.title='Alle Keyframe-Änderungen zurücksetzen';reset.addEventListener('click',filmResetTimelineLocal);actions.append(reset);
+    }
+    return result;
+  };
+
+  // Initial values and current view: keep current scroll and favorite state available.
+  try{
+    const f=filmEnsureState();
+    if(!f.intro.trackHidden)f.intro.trackHidden=false;
+    if(!Array.isArray(f.presetFavorites))f.presetFavorites=[];
+    filmHistoryBaseline=filmHistorySnapshot();
+    filmRenderPresetList();
+    lumenSetNativeFilmTrackLocked();
+    document.getElementById('lumenMediaBtn')?.remove();
+  }catch(error){console.warn('Lumen final refinements initialization:',error)}
+
+  // Remove obsolete labels/notes if generated by any prior render pass.
+  function lumenRemoveObsoleteNotes(){
+    document.querySelectorAll('.render-note,#canvasCaption,.canvas-caption').forEach(node=>{
+      const text=node.textContent||'';
+      if(/Vorlagen werden aus MP3-Dateien neben der index\.html geladen/i.test(text))node.remove();
+      else if(/Master[- ]Show\s*\/\s*deterministische Timeline/i.test(text))node.textContent='';
+    });
+  }
+  lumenRemoveObsoleteNotes();
+  const observer=new MutationObserver(()=>{lumenRemoveObsoleteNotes();document.getElementById('lumenMediaBtn')?.remove()});
+  observer.observe(document.body,{childList:true,subtree:true});
+})();
 
 })();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
