@@ -4980,6 +4980,600 @@ document.head.append(lumenFilmFixStylesV9);
   lumenEnsureBillboardInShowScene();
 })();
 })();
+/* Lumen Studio – final Product Film Studio interaction and timeline fixes */
+(function lumenProductFilmFinalPatch(){
+  'use strict';
+
+  const filmEsc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const filmGroupKey = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' UND ').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+  const filmEditableTarget = target => !!target?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"],[role="dialog"],dialog,[data-shortcuts-disabled="true"]') || !!target?.isContentEditable;
+
+  function lumenSyncFilmKeyToolbar(){
+    const f=filmEnsureState();
+    const valid=(f.selectedKeys||[]).filter(id=>{
+      const [tid,kid]=String(id).split('::');
+      return !!f.tracks.find(t=>t.id===tid)?.keys?.some(k=>k.id===kid);
+    });
+    f.selectedKeys=valid;
+    const has=valid.length>0;
+    const duplicate=document.getElementById('filmDuplicateKeys');
+    const remove=document.getElementById('filmDeleteKeys');
+    if(duplicate){duplicate.disabled=!has;duplicate.setAttribute('aria-disabled',String(!has));duplicate.title=has?'Ausgewählte Keyframes duplizieren':'Zuerst mindestens einen Keyframe auswählen';}
+    if(remove){remove.disabled=!has;remove.setAttribute('aria-disabled',String(!has));remove.title=has?'Ausgewählte Keyframes löschen':'Zuerst mindestens einen Keyframe auswählen';}
+    const count=document.getElementById('lumenFilmSelectionCount');
+    if(count)count.textContent=has?valid.length+' ausgewählt':'';
+    return valid.length;
+  }
+
+  function lumenUpdateFilmPlayheadHeight(){
+    const marker=document.getElementById('filmPlayhead');
+    const scroller=document.getElementById('filmTimeScroll');
+    const ruler=document.getElementById('filmRuler');
+    const rows=document.getElementById('filmTrackRows');
+    if(!marker||!scroller)return;
+    const contentHeight=(ruler?.offsetHeight||25)+(rows?.scrollHeight||0);
+    marker.style.position='absolute';
+    marker.style.top='0';
+    marker.style.bottom='auto';
+    marker.style.height=Math.max(contentHeight,scroller.clientHeight||0)+'px';
+    marker.style.left=(filmEnsureState().playhead*filmEnsureState().zoom)+'px';
+    marker.style.pointerEvents='none';
+  }
+
+  // Keep the playhead visible from the ruler through the last expanded row.
+  const lumenBaseFilmUpdatePlayhead = filmUpdatePlayhead;
+  filmUpdatePlayhead = function(...args){
+    const result=lumenBaseFilmUpdatePlayhead.apply(this,args);
+    lumenUpdateFilmPlayheadHeight();
+    return result;
+  };
+
+  // Correct category closures: capture an immutable group key for every header.
+  filmBuildTimeline = function(){
+    if(!filmOpen)return;
+    const f=filmEnsureState();
+    const body=document.getElementById('filmTrackRows');
+    const labels=document.getElementById('filmTrackLabels');
+    const scroller=document.getElementById('filmTimeScroll');
+    if(!body||!labels)return;
+    const left=scroller?.scrollLeft??f.timelineView?.left??0;
+    const top=scroller?.scrollTop??f.timelineView?.top??0;
+    body.innerHTML='';labels.innerHTML='';
+    labels.style.setProperty('--film-row-height',f.trackHeight+'px');
+    body.style.setProperty('--film-row-height',f.trackHeight+'px');
+    const spacer=document.createElement('div');
+    spacer.className='film-label-ruler-spacer';
+    spacer.setAttribute('aria-hidden','true');
+    labels.append(spacer);
+    const width=Math.max(600,Math.ceil(f.duration*f.zoom+40));
+    const groupsSeen=new Set();
+    for(const tr of f.tracks){
+      const group=String(tr.group||'Weitere');
+      if(!groupsSeen.has(group)){
+        groupsSeen.add(group);
+        const open=f.collapsed[group]!==true;
+        const head=document.createElement('div');
+        head.className='film-group-header';
+        head.style.height='25px';head.style.minHeight='25px';head.style.maxHeight='25px';
+        const toggle=document.createElement('button');
+        toggle.type='button';toggle.className='film-group-label';
+        toggle.innerHTML='<span aria-hidden="true">'+(open?'▾':'▸')+'</span>'+filmEsc(filmGroupName(group));
+        toggle.setAttribute('aria-expanded',String(open));
+        toggle.title=open?'Kategorie einklappen':'Kategorie ausklappen';
+        toggle.onclick=e=>{
+          e.preventDefault();e.stopPropagation();
+          const currentScroller=document.getElementById('filmTimeScroll');
+          const currentLabels=document.getElementById('filmTrackLabels');
+          const savedLeft=currentScroller?.scrollLeft??left;
+          const savedTop=currentScroller?.scrollTop??top;
+          f.timelineView={left:savedLeft,top:savedTop};
+          f.collapsed[group]=open;
+          filmRender();
+          const nextScroller=document.getElementById('filmTimeScroll');
+          const nextLabels=document.getElementById('filmTrackLabels');
+          if(nextScroller){nextScroller.scrollLeft=savedLeft;nextScroller.scrollTop=savedTop;}
+          const actualLeft=nextScroller?.scrollLeft??savedLeft;
+          const actualTop=nextScroller?.scrollTop??savedTop;
+          if(nextLabels)nextLabels.scrollTop=actualTop;
+          f.timelineView={left:actualLeft,top:actualTop};
+          lumenUpdateFilmPlayheadHeight();
+        };
+        head.append(toggle);
+        const ai=document.createElement('button');
+        ai.type='button';ai.className='film-ai-generate';ai.textContent='✦ KI';
+        ai.title='Kontextabhängige, lokale Animationsergänzung für '+group;
+        ai.setAttribute('aria-label','Passende Animation für '+group+' ergänzen');
+        ai.onclick=e=>{e.preventDefault();e.stopPropagation();try{filmGenerateForGroup(group)}catch(error){console.error('Film-Kategorie-Automatik:',error);toast('Animation konnte für diese Kategorie nicht erzeugt werden: '+(error?.message||error));}};
+        head.append(ai);labels.append(head);
+        const line=document.createElement('div');
+        line.className='film-group-line';line.textContent=group;
+        line.style.height='25px';line.style.minHeight='25px';line.style.maxHeight='25px';
+        body.append(line);
+      }
+      if(f.collapsed[group]===true)continue;
+      const label=document.createElement('button');
+      label.type='button';label.className='film-track-label'+(f.selectedTrackId===tr.id?' selected':'');
+      label.style.height=f.trackHeight+'px';label.textContent=tr.label;label.title=tr.path||tr.label;
+      label.onclick=()=>filmSelectTrack(tr.id);
+      labels.append(label);
+      const row=document.createElement('div');
+      row.className='film-track-row'+(f.selectedTrackId===tr.id?' selected':'');
+      row.style.height=f.trackHeight+'px';row.style.width=width+'px';row.dataset.trackId=tr.id;
+      row.onclick=e=>{
+        if(e.target.closest('.film-key'))return;
+        const r=row.getBoundingClientRect();
+        filmSetPlayhead(filmClamp((e.clientX-r.left)/f.zoom,0,f.duration));
+      };
+      for(const key of tr.keys){
+        const el=document.createElement('button');
+        el.type='button';
+        el.className='film-key'+(key.generated?' ai-generated':'')+(f.selectedKeys.includes(filmKeyId(tr,key))?' selected':'');
+        el.dataset.keyId=key.id;el.dataset.trackId=tr.id;
+        el.title=tr.label+' · '+Number(key.time).toFixed(2)+' s'+(key.generated?' · automatische Ergänzung':'');
+        el.style.left=(key.time*f.zoom)+'px';
+        el.onpointerdown=e=>filmBeginKeyDrag(e,tr.id,key.id);
+        el.onclick=e=>{
+          if(e.detail!==0)return;
+          e.preventDefault();e.stopPropagation();
+          const id=filmKeyId(tr,key);
+          if(e.shiftKey||e.ctrlKey||e.metaKey){f.selectedKeys=f.selectedKeys.includes(id)?f.selectedKeys.filter(x=>x!==id):[...f.selectedKeys,id];}
+          else f.selectedKeys=[id];
+          f.selectedTrackId=tr.id;
+          filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();
+        };
+        row.append(el);
+      }
+      body.append(row);
+    }
+    const ruler=document.getElementById('filmRuler');
+    if(ruler){
+      ruler.innerHTML='';ruler.style.width=width+'px';
+      const step=f.duration<=16?1:Math.max(2,Math.ceil(f.duration/12));
+      for(let t=0;t<=f.duration+.001;t+=step){
+        const tick=document.createElement('button');tick.type='button';tick.className='film-tick';
+        tick.style.left=(t*f.zoom)+'px';tick.textContent=t.toFixed(0)+'s';tick.onclick=()=>filmSetPlayhead(t);ruler.append(tick);
+      }
+    }
+    if(scroller){scroller.scrollLeft=left;scroller.scrollTop=top;}
+    labels.scrollTop=top;
+    f.timelineView={left,top};
+    filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();lumenUpdateFilmPlayheadHeight();
+  };
+
+  // Select immediately on pointer down; this makes Delete/Duplicate usable without first dragging.
+  filmBeginKeyDrag = function(e,trackArg,keyArg){
+    if(e.button!==0&&e.pointerType!=='touch')return;
+    e.preventDefault();e.stopPropagation();
+    const trackId=typeof trackArg==='string'?trackArg:trackArg?.id;
+    const keyId=typeof keyArg==='string'?keyArg:keyArg?.id;
+    if(!trackId||!keyId)return;
+    const f=filmEnsureState();
+    const clicked=trackId+'::'+keyId;
+    const exists=f.selectedKeys.includes(clicked);
+    if(e.shiftKey||e.ctrlKey||e.metaKey){
+      f.selectedKeys=exists?f.selectedKeys.filter(x=>x!==clicked):[...f.selectedKeys,clicked];
+    }else if(!exists){f.selectedKeys=[clicked];}
+    f.selectedTrackId=trackId;
+    lumenSyncFilmKeyToolbar();
+    filmRenderTimeline();filmRenderInspector();
+    if(!f.selectedKeys.includes(clicked))return;
+    const selected=f.selectedKeys.map(id=>{
+      const [tid,kid]=id.split('::');
+      const tr=f.tracks.find(x=>x.id===tid),key=tr?.keys.find(x=>x.id===kid);
+      return tr&&key?{trackId:tid,keyId:kid,time:Number(key.time)||0}:null;
+    }).filter(Boolean);
+    if(!selected.length)return;
+    const starts=selected.map(x=>x.time),x0=e.clientX,zoom=f.zoom,pointerId=e.pointerId,target=e.currentTarget;
+    let moved=false,finished=false;
+    try{if(pointerId!=null)target.setPointerCapture(pointerId)}catch{}
+    target.classList.add('dragging');
+    const accepts=ev=>pointerId==null||ev.pointerId==null||ev.pointerId===pointerId;
+    const cleanup=()=>{
+      window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',up,true);
+      try{if(pointerId!=null)target.releasePointerCapture(pointerId)}catch{}
+      target.classList.remove('dragging');
+    };
+    const move=ev=>{
+      if(finished||!accepts(ev))return;
+      const dx=ev.clientX-x0;
+      if(!moved&&Math.abs(dx)<2)return;
+      moved=true;
+      const desired=starts[0]+dx/zoom;
+      const delta=filmSnap(desired)-starts[0];
+      const minShift=-Math.min(...starts),maxShift=f.duration-Math.max(...starts);
+      const shift=filmClamp(delta,minShift,maxShift);
+      for(let i=0;i<selected.length;i++){
+        const item=selected[i],tr=f.tracks.find(x=>x.id===item.trackId),key=tr?.keys.find(x=>x.id===item.keyId);
+        if(key)key.time=filmClamp(starts[i]+shift,0,f.duration);
+      }
+      for(const item of selected){const tr=f.tracks.find(x=>x.id===item.trackId);if(tr)tr.keys.sort((a,b)=>a.time-b.time);}
+      filmRenderTimeline();filmApplyAt(f.playhead);lumenSyncFilmKeyToolbar();
+    };
+    const up=ev=>{
+      if(finished||!accepts(ev))return;finished=true;cleanup();
+      if(moved){f.userEdited=true;filmCommit();}
+      else{filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();}
+    };
+    window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
+  };
+
+  // Adaptive local keyframe generation for every actual category in FILM_SPECS.
+  filmGenerateForGroup = function(group){
+    const f=filmEnsureState();
+    const normalized=filmGroupKey(group);
+    const tracks=f.tracks.filter(t=>filmGroupKey(t.group)===normalized);
+    if(!tracks.length){toast('Für diese Kategorie wurden keine Animationsspuren gefunden.');return;}
+    const analysis=filmAnalyzeForAI();
+    const dynamic=filmClamp(analysis.dynamic??.35,.12,1);
+    const light=filmClamp(analysis.light??.35,.08,1);
+    const palette=[
+      filmEval(filmTrackByPath('material.color'),f.duration*.28)||'#b58a4c',
+      filmEval(filmTrackByPath('material.accent'),f.duration*.56)||'#e5c27b',
+      filmEval(filmTrackByPath('background.color'),f.duration*.32)||'#172534'
+    ];
+    const warm='#f1d49a',cool='#83b9d1',dark='#182534';
+    const phases=[.19,.43,.69,.86];
+    const notes=[];let total=0;
+    for(const tr of tracks){
+      if(tr.type==='enum')continue;
+      // Refresh only our own prior generated keys; hand-authored keys remain untouched.
+      tr.keys=tr.keys.filter(k=>!(k.generated&&k.aiGroup===group));
+      const available=phases.filter(frac=>{
+        const time=filmSnap(filmClamp(frac*f.duration,0,f.duration));
+        return !tr.keys.some(k=>Math.abs(k.time-time)<Math.max(.04,(f.snap||.05)*.4));
+      }).slice(0,3);
+      if(!available.length)continue;
+      const note='Kontextabhängig ergänzt: '+group+' · '+analysis.camKeys+' Kamerakeyframes · Dynamik '+dynamic.toFixed(2)+' · Licht '+light.toFixed(2);
+      for(let i=0;i<available.length;i++){
+        const frac=available[i],time=filmSnap(frac*f.duration);
+        const current=filmEval(tr,time);
+        const wave=[-.65,1,-.35][i]??.5;
+        let value=current;
+        if(tr.type==='color'){
+          const target=normalized.includes('MATERIAL')?palette[(i+1)%palette.length]:normalized.includes('HINTERGRUND')?([dark,palette[0],palette[2][0]==='#'?'#24384a':dark][i%3]):normalized.includes('BELEUCHTUNG')?([cool,warm,'#fff0d4'][i%3]):([palette[0],warm,cool][i%3]);
+          value=filmMixColor(current||'#777777',target,[.16,.28,.2][i]);
+        }else if(tr.type==='vec3'&&Array.isArray(current)){
+          const p=tr.path||'';
+          const amp=(p.startsWith('camera.')?.16:.045)+dynamic*(p.startsWith('camera.')?.18:.055);
+          const direction=i===0?-1:i===1?1:-.35;
+          value=current.map((v,axis)=>Number(v)+(axis===0?direction*amp:axis===1?Math.abs(direction)*amp*.55:-direction*amp*.62));
+        }else if(tr.type==='number'){
+          const base=Number(current)||0;
+          const min=Number.isFinite(Number(tr.min))?Number(tr.min):base-Math.max(1,Math.abs(base));
+          const max=Number.isFinite(Number(tr.max))?Number(tr.max):base+Math.max(1,Math.abs(base));
+          const span=Math.max(.0001,max-min);
+          const p=(tr.path||'').toLowerCase();
+          let strength=.055+dynamic*.065;
+          if(/intensity|glow|flare|exposure|reflectivity/.test(p))strength=.09+light*.1;
+          if(/roughness|vignette|grain|fog/.test(p))strength=.07+dynamic*.06;
+          if(/metalness|saturation|contrast/.test(p))strength=.06+dynamic*.07;
+          value=filmClamp(base+span*strength*wave,min,max);
+        }
+        if(value===undefined||value===null||typeof value==='number'&&!Number.isFinite(value))continue;
+        const key={id:makeProjectId(),time,value:Array.isArray(value)?value.slice():value,ease:i===0?'easeOut':i===1?'easeInOut':'easeOut',generated:true,aiGroup:group,aiNote:note};
+        tr.keys.push(key);notes.push({track:tr,key});total++;
+      }
+      tr.keys.sort((a,b)=>a.time-b.time);
+    }
+    if(!total){toast('In dieser Kategorie sind bereits passende Keyframes vorhanden. Es wurden keine vorhandenen Werte überschrieben.');return;}
+    const description=normalized+' wurde anhand der bestehenden Kameradynamik, Farbpalette und Lichtintensität ergänzt.';
+    f.collapsed[group]=false;
+    f.selectedKeys=notes.map(x=>filmKeyId(x.track,x.key));
+    f.selectedTrackId=notes[0].track.id;
+    f.aiMessage=description;
+    f.userEdited=true;
+    filmCommit();
+    toast(total+' passende Keyframes ergänzt: '+description);
+  };
+
+  // Empty-film reset: keep the actual product/model and static default property values,
+  // but remove every animated keyframe and custom layer. Requires explicit confirmation.
+  function lumenResetFilmToProductOnly(){
+    if(!window.confirm('Produktinszenierung wirklich vollständig leeren? Alle Keyframes und zusätzlichen Animationsspuren werden entfernt. Das Produktdesign selbst bleibt unverändert.'))return;
+    const f=filmEnsureState();
+    const duration=f.duration||12;
+    f.tracks=FILM_SPECS.map(spec=>({
+      id:spec.path,path:spec.path,group:spec.group,label:spec.label,type:spec.type,
+      min:spec.min,max:spec.max,step:spec.step,unit:spec.unit,options:spec.options,
+      value:structuredClone(spec.value),keys:[]
+    }));
+    f.duration=duration;f.playhead=0;f.range={enabled:false,start:0,end:duration};
+    f.selectedTrackId=f.tracks.find(t=>t.path==='camera.position')?.id||f.tracks[0]?.id||'';
+    f.selectedKeys=[];f.collapsed={};f.presetName='';f.userEdited=false;f.aiMessage='';
+    f.timelineView={left:0,top:0};
+    filmCommit();
+    const sc=document.getElementById('filmTimeScroll'),labels=document.getElementById('filmTrackLabels');
+    if(sc){sc.scrollLeft=0;sc.scrollTop=0;}if(labels)labels.scrollTop=0;
+    toast('Inszenierung geleert. Das unveränderte Produkt bleibt sichtbar.');
+  }
+
+  // Keep clipboard operations track-aware, including additive layers with the same path.
+  filmCopyKeys=function(cut=false){
+    const f=filmEnsureState();
+    const entries=(f.selectedKeys||[]).map(id=>{
+      const [trackId,keyId]=String(id).split('::');
+      const tr=f.tracks.find(t=>t.id===trackId),key=tr?.keys.find(k=>k.id===keyId);
+      return tr&&key?{trackId:tr.id,path:tr.path,blend:tr.blend||null,key:structuredClone(key)}:null;
+    }).filter(Boolean);
+    if(!entries.length)return;
+    filmKeyClipboard=entries;
+    if(cut){
+      for(const entry of entries){const tr=f.tracks.find(t=>t.id===entry.trackId);if(tr)tr.keys=tr.keys.filter(k=>k.id!==entry.key.id);}
+      f.selectedKeys=[];filmCommit();
+    }
+  };
+  filmPasteKeys=function(){
+    const f=filmEnsureState();
+    if(!Array.isArray(filmKeyClipboard)||!filmKeyClipboard.length)return;
+    const base=Math.min(...filmKeyClipboard.map(x=>Number(x.key.time)||0));
+    const step=f.snap>0?f.snap:1/(f.export?.fps||30),added=[];
+    for(const entry of filmKeyClipboard){
+      const tr=f.tracks.find(t=>t.id===entry.trackId)||f.tracks.find(t=>t.path===entry.path&&(t.blend||null)===(entry.blend||null));
+      if(!tr)continue;
+      let time=filmClamp(filmSnap(f.playhead+(Number(entry.key.time)||0)-base),0,f.duration);
+      while(tr.keys.some(k=>Math.abs(k.time-time)<.001)&&time+step<=f.duration+.0001)time=filmSnap(time+step);
+      if(tr.keys.some(k=>Math.abs(k.time-time)<.001))continue;
+      const key={...structuredClone(entry.key),id:makeProjectId(),time};
+      tr.keys.push(key);tr.keys.sort((a,b)=>a.time-b.time);added.push(filmKeyId(tr,key));
+    }
+    if(!added.length){toast('Die kopierten Keyframes passen an dieser Position nicht in die Timeline.');return;}
+    f.selectedKeys=added;f.selectedTrackId=added[0].split('::')[0];filmCommit();
+  };
+
+  // Preserve scroll position and synchronise all controls after every Film Studio render.
+  const lumenPreviousFilmRender=filmRender;
+  filmRender=function(...args){
+    const result=lumenPreviousFilmRender.apply(this,args);
+    lumenSyncFilmKeyToolbar();lumenUpdateFilmPlayheadHeight();
+    return result;
+  };
+  const lumenPreviousFilmRenderTimeline=filmRenderTimeline;
+  filmRenderTimeline=function(...args){
+    const result=lumenPreviousFilmRenderTimeline.apply(this,args);
+    lumenSyncFilmKeyToolbar();lumenUpdateFilmPlayheadHeight();
+    return result;
+  };
+  const lumenPreviousFilmRenderInspector=filmRenderInspector;
+  filmRenderInspector=function(...args){
+    const result=lumenPreviousFilmRenderInspector.apply(this,args);
+    // Reset lives beside Delete in the timeline toolbar, not in the inspector.
+    document.querySelector('#filmInspector #filmResetTimeline')?.remove();
+    lumenSyncFilmKeyToolbar();
+    return result;
+  };
+
+  // Put the confirmed reset beside Delete and rebind the editing buttons explicitly.
+  const toolbar=document.querySelector('.film-timeline-toolbar');
+  const deleteButton=document.getElementById('filmDeleteKeys');
+  if(toolbar&&deleteButton){
+    let reset=document.getElementById('filmResetTimelineToolbar');
+    if(!reset){reset=document.createElement('button');reset.id='filmResetTimelineToolbar';reset.type='button';reset.className='film-button ghost';reset.textContent='↺ Reset';reset.title='Alle Inszenierungs-Keyframes entfernen; das Produkt bleibt erhalten';deleteButton.insertAdjacentElement('afterend',reset);}
+    reset.onclick=lumenResetFilmToProductOnly;
+    if(document.getElementById('filmDuplicateKeys'))document.getElementById('filmDuplicateKeys').onclick=()=>{filmDuplicateSelectedKeys();lumenSyncFilmKeyToolbar();};
+    deleteButton.onclick=()=>{filmDeleteSelectedKeys();lumenSyncFilmKeyToolbar();};
+  }
+
+  // Film-only editing shortcuts. Text fields retain normal browser editing shortcuts.
+  window.addEventListener('keydown',event=>{
+    if(!filmOpen||filmEditableTarget(event.target||document.activeElement))return;
+    const key=String(event.key||'').toLowerCase(),mod=event.ctrlKey||event.metaKey;
+    const f=filmEnsureState();
+    if(mod&&key==='a'){
+      event.preventDefault();event.stopImmediatePropagation();
+      f.selectedKeys=f.tracks.flatMap(tr=>tr.keys.map(k=>filmKeyId(tr,k)));
+      const first=f.tracks.find(tr=>tr.keys.length);if(first)f.selectedTrackId=first.id;
+      filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();return;
+    }
+    if(mod&&key==='c'){
+      if(!f.selectedKeys.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmCopyKeys(false);return;
+    }
+    if(mod&&key==='x'){
+      if(!f.selectedKeys.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmCopyKeys(true);return;
+    }
+    if(mod&&key==='v'){
+      if(!filmKeyClipboard?.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmPasteKeys();return;
+    }
+    if(mod&&key==='d'){
+      if(!f.selectedKeys.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmDuplicateSelectedKeys();lumenSyncFilmKeyToolbar();return;
+    }
+    if(mod&&key==='z'){
+      event.preventDefault();event.stopImmediatePropagation();
+      if(event.shiftKey)document.getElementById('filmRedoTimeline')?.click();
+      else document.getElementById('filmUndoTimeline')?.click();
+      return;
+    }
+    if(mod&&key==='y'){
+      event.preventDefault();event.stopImmediatePropagation();document.getElementById('filmRedoTimeline')?.click();return;
+    }
+    if(key==='delete'||key==='backspace'){
+      if(!f.selectedKeys.length)return;
+      event.preventDefault();event.stopImmediatePropagation();filmDeleteSelectedKeys();lumenSyncFilmKeyToolbar();return;
+    }
+  },true);
+
+  // Rich, self-explanatory scene thumbnails: product silhouette + visual motif + camera route.
+  function filmScenePreviewSvg(p){
+    const safeColor=c=>/^#[0-9a-f]{6}$/i.test(String(c||''))?String(c):'#8e744b';
+    const c0=safeColor(p.colors?.[0]),c1=safeColor(p.colors?.[1]),c2=safeColor(p.colors?.[2]);
+    const slug='filmthumb-'+String(p.name||'scene').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    const route=typeof filmPresetPathSvg==='function'?filmPresetPathSvg(p):'M 12 54 Q 45 12 88 38';
+    const name=String(p.name||'');
+    let motif='';
+    if(/orbit|architectural/i.test(name))motif='<ellipse cx="78" cy="47" rx="54" ry="21" transform="rotate(-22 78 47)" fill="none" stroke="'+c2+'" stroke-opacity=".62" stroke-width="1.7" stroke-dasharray="5 3"/>';
+    else if(/aurora/i.test(name))motif='<path d="M4 28 Q27 4 52 24 T104 20 T156 27 M0 38 Q27 14 54 34 T108 30 T160 37" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".35"/><path d="M0 29 Q27 7 52 25 T104 21 T160 28" fill="none" stroke="'+c1+'" stroke-width="2"/>';
+    else if(/eclipse/i.test(name))motif='<circle cx="84" cy="45" r="34" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".65"/><circle cx="84" cy="45" r="28" fill="none" stroke="'+c1+'" stroke-width="1.5" stroke-opacity=".65"/>';
+    else if(/neon|city/i.test(name))motif='<circle cx="84" cy="45" r="39" fill="none" stroke="'+c1+'" stroke-width="2" stroke-opacity=".55"/><circle cx="84" cy="45" r="47" fill="none" stroke="'+c2+'" stroke-width="1.5" stroke-opacity=".45"/><path d="M5 72H155 M12 64V48 M22 64V38 M140 64V43 M150 64V31" stroke="'+c2+'" stroke-width="2" stroke-opacity=".6"/>';
+    else if(/macro/i.test(name))motif='<path d="M12 25V12H28 M132 12H148V28 M12 65V80H28 M132 80H148V65" stroke="'+c2+'" stroke-width="3" fill="none"/><circle cx="80" cy="45" r="39" fill="none" stroke="'+c1+'" stroke-opacity=".5" stroke-dasharray="3 4"/>';
+    else if(/floating/i.test(name))motif='<path d="M26 76V39 M21 47L26 38L31 47 M136 76V29 M131 37L136 28L141 37" stroke="'+c2+'" stroke-width="2" fill="none" stroke-opacity=".72"/><circle cx="26" cy="80" r="2" fill="'+c1+'"/><circle cx="136" cy="80" r="2" fill="'+c1+'"/>';
+    else if(/deep space/i.test(name))motif='<g fill="'+c2+'" opacity=".8"><circle cx="14" cy="15" r="1.4"/><circle cx="42" cy="10" r="1"/><circle cx="126" cy="16" r="1.5"/><circle cx="146" cy="37" r="1"/><circle cx="20" cy="67" r="1"/><circle cx="130" cy="72" r="1.4"/></g><path d="M8 52Q80 -10 152 52" fill="none" stroke="'+c1+'" stroke-opacity=".35" stroke-dasharray="2 4"/>';
+    else if(/strobe/i.test(name))motif='<path d="M12 8V82 M24 8V82 M136 8V82 M148 8V82" stroke="'+c2+'" stroke-width="3" stroke-opacity=".55"/><path d="M4 44H156" stroke="'+c1+'" stroke-width="1.5" stroke-opacity=".5"/>';
+    else if(/split light/i.test(name))motif='<rect x="0" y="0" width="80" height="90" fill="'+c1+'" opacity=".22"/><rect x="80" y="0" width="80" height="90" fill="'+c2+'" opacity=".22"/><path d="M80 0V90" stroke="#ffffff" stroke-opacity=".45" stroke-dasharray="3 3"/>';
+    else if(/impact/i.test(name))motif='<g stroke="'+c2+'" stroke-width="2" stroke-opacity=".6"><path d="M80 4V20 M80 70V88 M4 45H27 M133 45H156 M25 13L43 28 M117 62L136 78 M25 78L43 62 M117 28L136 13"/></g>';
+    else if(/solar/i.test(name))motif='<circle cx="80" cy="44" r="42" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".55"/><g stroke="'+c1+'" stroke-width="2" stroke-opacity=".7"><path d="M80 1V12 M80 77V89 M36 9L43 20 M117 68L125 80 M8 44H22 M138 44H153"/></g>';
+    else if(/liquid chrome/i.test(name))motif='<path d="M18 10L63 80 M38 8L82 81 M115 7L148 65" stroke="#e9f4f7" stroke-width="7" stroke-opacity=".18"/><path d="M30 7L74 79 M122 9L151 67" stroke="'+c2+'" stroke-width="1.5" stroke-opacity=".8"/>';
+    else if(/kinetic|spin/i.test(name))motif='<path d="M20 53A58 35 0 0 1 131 26 M132 26L122 24L127 34 M140 41A58 35 0 0 1 29 68 M29 68L39 70L34 60" stroke="'+c2+'" stroke-width="2.5" fill="none" stroke-opacity=".72"/>';
+    else if(/arctic|glass/i.test(name))motif='<path d="M15 13L145 77 M15 77L145 13 M80 5V85 M8 45H152" stroke="'+c2+'" stroke-width="1.4" stroke-opacity=".36"/><path d="M80 8L86 24L102 30L86 36L80 52L74 36L58 30L74 24Z" fill="'+c2+'" opacity=".22"/>';
+    else if(/crimson/i.test(name))motif='<path d="M7 68Q78 2 153 68" fill="none" stroke="'+c2+'" stroke-width="7" stroke-opacity=".4"/><path d="M16 74Q80 25 144 74" fill="none" stroke="'+c1+'" stroke-width="2" stroke-opacity=".75"/>';
+    else if(/pearl white|monochrome/i.test(name))motif='<path d="M6 17H154 M6 73H154" stroke="#ffffff" stroke-opacity=".35"/><ellipse cx="80" cy="80" rx="54" ry="5" fill="#ffffff" opacity=".16"/>';
+    else if(/botanical/i.test(name))motif='<path d="M8 74Q36 52 28 20Q63 43 65 7 M152 75Q121 51 130 17Q96 44 94 9" fill="none" stroke="'+c2+'" stroke-width="3" stroke-opacity=".46"/>';
+    else if(/velvet/i.test(name))motif='<path d="M-5 18Q40 -2 82 20T165 19 M-5 72Q40 52 82 74T165 73" fill="none" stroke="'+c2+'" stroke-width="5" stroke-opacity=".2"/>';
+    else motif='<path d="M5 18Q42 2 80 20T155 18 M5 75Q42 58 80 75T155 75" fill="none" stroke="'+c2+'" stroke-width="2" stroke-opacity=".42"/>';
+    return '<svg viewBox="0 0 160 90" role="img" aria-label="'+filmEsc(name)+' – stilisierte Produkt- und Bewegungsansicht">'+
+      '<defs><linearGradient id="'+slug+'-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c0+'"/><stop offset=".58" stop-color="'+c1+'"/><stop offset="1" stop-color="'+c0+'"/></linearGradient><linearGradient id="'+slug+'-front" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c2+'"/><stop offset=".45" stop-color="'+c1+'"/><stop offset="1" stop-color="'+c0+'"/></linearGradient><radialGradient id="'+slug+'-glow"><stop offset="0" stop-color="'+c2+'" stop-opacity=".45"/><stop offset="1" stop-color="'+c2+'" stop-opacity="0"/></radialGradient><filter id="'+slug+'-shadow"><feGaussianBlur stdDeviation="3"/></filter></defs>'+
+      '<rect width="160" height="90" fill="url(#'+slug+'-bg)"/><ellipse cx="82" cy="49" rx="78" ry="47" fill="url(#'+slug+'-glow)"/>'+motif+
+      '<path d="'+route+'" transform="translate(30 8)" fill="none" stroke="'+c2+'" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round" opacity=".72"/>'+
+      '<ellipse cx="83" cy="79" rx="28" ry="5" fill="#000" opacity=".45" filter="url(#'+slug+'-shadow)"/>'+
+      '<g><polygon points="62,25 82,14 106,25 84,37" fill="'+c2+'" opacity=".9"/><polygon points="84,37 106,25 106,67 84,79" fill="'+c0+'"/><polygon points="62,25 84,37 84,79 62,67" fill="url(#'+slug+'-front)"/><path d="M67 31L80 38V72" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.2"/><path d="M89 42L101 35V62" fill="none" stroke="'+c2+'" stroke-opacity=".55" stroke-width="1.2"/><path d="M64 24L84 12L109 24" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2"/></g>'+
+      '<path d="M8 85H152" stroke="#ffffff" stroke-opacity=".16"/>'+
+      '</svg>';
+  }
+
+  filmPresetCard=function(p,compact=false){
+    const swatches=(p.colors||[]).map(c=>'<i style="background:'+filmEsc(c)+'"></i>').join('');
+    const active=filmEnsureState().presetName===p.name;
+    return '<button type="button" class="film-preset-card'+(active?' is-active':'')+'" data-film-preset="'+filmEsc(p.name)+'" aria-pressed="'+active+'" title="'+filmEsc(p.category||'Inszenierung')+' · '+filmEsc(p.name)+'">'+
+      '<span class="film-route-preview film-scene-preview">'+filmScenePreviewSvg(p)+'</span><span class="film-preset-copy"><b>'+filmEsc(p.name)+'</b><em>'+filmEsc(p.category||'Inszenierung')+'</em><span class="film-swatches">'+swatches+'</span>'+(active?'<span class="film-preset-active-chip">✓ AKTIV</span>':'')+'</span></button>';
+  };
+
+  filmRenderPresetList=function(){
+    const list=document.getElementById('filmPresetList');if(!list)return;
+    const f=filmEnsureState();
+    const category=document.getElementById('filmPresetCategory')?.value||'Alle Kategorien';
+    const term=(document.getElementById('filmPresetSearch')?.value||'').trim().toLowerCase();
+    const favorites=new Set(Array.isArray(f.presetFavorites)?f.presetFavorites:[]);
+    const found=FILM_PRO_PRESETS.filter(p=>(category==='Alle Kategorien'||p.category===category)&&(!term||(p.name+' '+p.description+' '+p.category).toLowerCase().includes(term)));
+    found.sort((a,b)=>Number(favorites.has(b.name))-Number(favorites.has(a.name))||a.name.localeCompare(b.name,'de'));
+    list.innerHTML=found.length?found.map(p=>{
+      const active=f.presetName===p.name,star=favorites.has(p.name);
+      const swatches=(p.colors||[]).map(c=>'<i style="background:'+filmEsc(c)+'"></i>').join('');
+      return '<div class="lumen-film-preset '+(active?'active':'')+'" data-preset-row="'+filmEsc(p.name)+'">'+
+        '<button type="button" class="lumen-film-preset-apply" data-film-apply="'+filmEsc(p.name)+'" aria-pressed="'+active+'">'+
+        '<span class="film-route-preview film-scene-preview">'+filmScenePreviewSvg(p)+'</span>'+
+        '<span class="lumen-film-preset-copy"><b>'+filmEsc(p.name)+'</b><span class="film-preset-category-pill">'+filmEsc(p.category||'Inszenierung')+'</span><span class="film-swatches">'+swatches+'</span>'+(active?'<em class="lumen-film-active">✓ AKTIV</em>':'')+'</span></button>'+
+        '<button type="button" class="lumen-film-preset-fav '+(star?'is-favorite':'')+'" data-film-favorite="'+filmEsc(p.name)+'" aria-label="'+(star?'Favorit entfernen':'Als Favorit markieren')+'" aria-pressed="'+star+'">'+(star?'★':'☆')+'</button></div>';
+    }).join(''):'<div class="film-empty">Keine passende Inszenierung gefunden.</div>';
+    list.querySelectorAll('[data-film-apply]').forEach(button=>button.addEventListener('click',()=>filmPreset(button.dataset.filmApply)));
+    list.querySelectorAll('[data-film-favorite]').forEach(button=>button.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();const name=button.dataset.filmFavorite;
+      const current=filmEnsureState().presetFavorites||[];
+      filmEnsureState().presetFavorites=current.includes(name)?current.filter(x=>x!==name):[...current,name];
+      save(true);filmRenderPresetList();
+    }));
+  };
+
+  // Locked native 3D intro lane: always gray and never a valid drag/drop destination.
+  function lumenForceNativeFilmLaneLock(){
+    const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    if(track){track.id='track-product-film';track.kind='film';track.locked=true;track.name=track.name||'Produktfilm · Native 3D';}
+    const hidden=!!filmEnsureState().intro.trackHidden;
+    const nodes=[document.querySelector('#trackLabels [data-track-id="track-product-film"]'),document.querySelector('#trackArea .track-row[data-track-id="track-product-film"]')].filter(Boolean);
+    for(const node of nodes){
+      node.classList.add('lumen-film-track-locked');node.setAttribute('aria-disabled','true');
+      node.style.filter='grayscale(1)';node.style.opacity='.38';node.style.display=hidden?'none':'';
+      node.style.cursor='not-allowed';
+      node.querySelectorAll('.track-tool,button').forEach(button=>{button.disabled=true;button.setAttribute('aria-disabled','true')});
+    }
+    const row=nodes.find(node=>node.classList.contains('track-row'));
+    if(row){row.querySelectorAll('.clip').forEach(clip=>{clip.classList.add('lumen-film-intro-locked');clip.style.filter='grayscale(1)';clip.style.opacity='.5';clip.style.cursor='not-allowed';clip.style.pointerEvents='none';});}
+  }
+  const lumenPreviousMainTimelineRender=renderTimeline;
+  renderTimeline=function(...args){
+    const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');if(track)track.locked=true;
+    const result=lumenPreviousMainTimelineRender.apply(this,args);
+    lumenForceNativeFilmLaneLock();return result;
+  };
+  const lumenPreviousSetTrackLegacy=setTrackLegacy;
+  setTrackLegacy=function(item,kind,track,...args){
+    if(track?.id==='track-product-film'||track?.kind==='film'||item?.kind==='film'){
+      toast('Der native Produktvorspann ist fest am Anfang der Show verankert und kann nicht auf andere Spuren verschoben werden.');
+      return false;
+    }
+    return lumenPreviousSetTrackLegacy.call(this,item,kind,track,...args);
+  };
+  const mainTrackArea=document.getElementById('trackArea');
+  if(mainTrackArea){
+    mainTrackArea.addEventListener('pointerdown',event=>{
+      if(event.target?.closest?.('.track-row[data-track-id="track-product-film"]')){event.preventDefault();event.stopImmediatePropagation();}
+    },true);
+    mainTrackArea.addEventListener('dragover',event=>{
+      if(event.target?.closest?.('.track-row[data-track-id="track-product-film"]')){event.preventDefault();event.stopImmediatePropagation();}
+    },true);
+    mainTrackArea.addEventListener('drop',event=>{
+      if(event.target?.closest?.('.track-row[data-track-id="track-product-film"]')){event.preventDefault();event.stopImmediatePropagation();toast('Die Produktfilmspur ist gesperrt.');}
+    },true);
+  }
+  const nativeTrackObserver=new MutationObserver(()=>lumenForceNativeFilmLaneLock());
+  if(document.getElementById('trackArea'))nativeTrackObserver.observe(document.getElementById('trackArea'),{childList:true,subtree:true});
+  if(document.getElementById('trackLabels'))nativeTrackObserver.observe(document.getElementById('trackLabels'),{childList:true,subtree:true});
+
+  // Slightly lift show-intro exposure only while its 3D frame is rendered.
+  // The product editor renderer and all non-intro show frames remain untouched.
+  const lumenPreviousShowIntroRender=filmRenderShowIntro;
+  filmRenderShowIntro=function(...args){
+    const intro=state.filmStudio?.intro;
+    const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    const active=!!intro?.enabled&&track?.visible!==false&&['effects','show','render'].includes(state.mode)&&
+      Number(state.playhead)>=Math.max(0,Number(intro.start)||0)&&Number(state.playhead)<Math.max(0,Number(intro.start)||0)+Math.max(.1,Number(intro.duration)||8)&&effectRenderer&&renderer;
+    if(!active)return lumenPreviousShowIntroRender.apply(this,args);
+    const r=effectRenderer,originalRender=r.render;
+    r.render=function(sceneToRender,cameraToRender,...renderArgs){
+      if(sceneToRender===scene&&cameraToRender===camera){
+        const old=this.toneMappingExposure;
+        this.toneMappingExposure=Math.min(2.5,(Number(old)||1)*1.035);
+        try{return originalRender.call(this,sceneToRender,cameraToRender,...renderArgs)}
+        finally{this.toneMappingExposure=old;}
+      }
+      return originalRender.call(this,sceneToRender,cameraToRender,...renderArgs);
+    };
+    try{return lumenPreviousShowIntroRender.apply(this,args)}
+    finally{r.render=originalRender;}
+  };
+
+  // Final style overrides: tall playhead, stable category rows, legible preview cards and toolbar.
+  const finalStyle=document.createElement('style');
+  finalStyle.id='lumen-film-studio-final-ux';
+  finalStyle.textContent=`
+    #filmTimeScroll{position:relative;overflow:auto}
+    #filmPlayhead{position:absolute!important;top:0!important;bottom:auto!important;z-index:12!important;width:2px!important;pointer-events:none!important;background:#f0cc75!important;box-shadow:0 0 7px #f0cc75,0 0 2px #fff3!important}
+    #filmPlayhead:before{z-index:13}
+    #filmTrackLabels .film-label-ruler-spacer{height:25px!important;min-height:25px!important;max-height:25px!important;position:sticky;top:0;z-index:5;background:#141819}
+    #filmTrackLabels .film-group-header,#filmTrackRows .film-group-line{height:25px!important;min-height:25px!important;max-height:25px!important;box-sizing:border-box}
+    #filmTrackLabels .film-group-header{display:flex;align-items:stretch}
+    #filmTrackLabels .film-group-label{height:25px!important;min-height:25px!important;max-height:25px!important}
+    #filmTrackRows .film-track-row,#filmTrackLabels .film-track-label{box-sizing:border-box}
+    .film-timeline-toolbar #filmResetTimelineToolbar{border-color:#8f7046;color:#e8c99a;background:#201b15}
+    .film-timeline-toolbar #filmResetTimelineToolbar:hover{border-color:#e0bb70;background:#322719}
+    .film-timeline-toolbar #filmDuplicateKeys:disabled,.film-timeline-toolbar #filmDeleteKeys:disabled{opacity:.38;cursor:not-allowed}
+    .film-preset-list .lumen-film-preset{grid-template-columns:minmax(0,1fr) 38px;min-height:126px;padding:8px;gap:8px}
+    .film-preset-list .lumen-film-preset-apply{grid-template-columns:124px minmax(0,1fr);gap:12px;padding:2px}
+    .film-preset-list .film-scene-preview{height:94px;min-height:94px;border-color:#394648;background:#101719}
+    .film-preset-list .film-scene-preview svg{width:100%;height:100%;display:block}
+    .film-preset-list .lumen-film-preset-copy{gap:7px;align-content:center}
+    .film-preset-list .lumen-film-preset-copy>b{font-size:15px;line-height:1.2;white-space:normal}
+    .film-preset-category-pill{display:inline-flex;align-self:start;padding:3px 6px;border:1px solid #394141;border-radius:4px;color:#a8b1ae;background:#161c1d;font:8px/1.2 Inter,Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+    .film-preset-list .lumen-film-preset-fav{min-width:36px;font-size:23px}
+    .film-preset-list .film-swatches i{width:18px;height:8px}
+    .film-compare-grid .film-scene-preview{height:112px;min-height:112px}
+    .film-compare-grid .film-preset-copy>b{white-space:normal;font-size:14px}
+    #trackLabels [data-track-id="track-product-film"],#trackArea .track-row[data-track-id="track-product-film"]{filter:grayscale(1)!important;opacity:.38!important;background-color:#272a2a!important;cursor:not-allowed!important}
+    #trackArea .track-row[data-track-id="track-product-film"]{pointer-events:none!important}
+    #trackArea .track-row[data-track-id="track-product-film"] .clip{pointer-events:none!important;filter:grayscale(1)!important;opacity:.5!important}
+    #trackLabels [data-track-id="track-product-film"] button{pointer-events:none!important}
+    @media(max-width:760px){.film-preset-list .lumen-film-preset-apply{grid-template-columns:88px minmax(0,1fr)}.film-preset-list .film-scene-preview{height:78px;min-height:78px}}
+  `;
+  document.head.append(finalStyle);
+
+  // Ensure the toolbar is synced once the upgrade UI and the film overlay are available.
+  lumenSyncFilmKeyToolbar();
+  lumenUpdateFilmPlayheadHeight();
+  lumenForceNativeFilmLaneLock();
+  if(typeof filmRenderPresetList==='function')filmRenderPresetList();
+})();
+
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
     border-width: 1px;
