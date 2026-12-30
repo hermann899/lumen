@@ -4027,6 +4027,250 @@ document.head.append(lumenStabilityStylesV8);
 const lumenBaseRenderAllV8=renderAll;
 renderAll=function(...args){const result=lumenBaseRenderAllV8(...args);lumenEnsureTimelineExtras();lumenUpdateTrackBusVolumes();return result};
 
+/* Lumen Studio: robust Product Film return path and native intro rendering patch. */
+
+// Track the identity of the scene root built for the current design state.
+function lumenFilmSceneSignature(){
+  const p=state.product||{},pack=state.pack||{};
+  return JSON.stringify([
+    state.arrangement||'product',p.shape||'',Number(p.width)||1,Number(p.height)||1,
+    p.finish||'',p.color||'',p.accent||'',p.surface||'',
+    pack.style||'',pack.color||'',pack.accent||'',pack.surface||''
+  ]);
+}
+function lumenFilmExpectedModelKind(){
+  if(state.mode==='billboard')return 'billboard';
+  return (state.mode==='package'||state.arrangement==='package')?'package':'product';
+}
+
+// Mark each rebuilt root, so a Billboard/Package root cannot accidentally be used
+// as the visual source for a Product Film intro.
+const lumenFilmOriginalBuildModelV9=buildModel;
+buildModel=function(...args){
+  const result=lumenFilmOriginalBuildModelV9.apply(this,args);
+  if(modelRoot){
+    modelRoot.userData=modelRoot.userData||{};
+    modelRoot.userData.lumenFilmModelKind=lumenFilmExpectedModelKind();
+    modelRoot.userData.lumenFilmModelSignature=lumenFilmSceneSignature();
+  }
+  return result;
+};
+
+function lumenFilmEnsureProductModel(){
+  if(!renderer||!scene||!camera||!THREE)return false;
+  const signature=lumenFilmSceneSignature();
+  const expectedKind=state.arrangement==='package'?'package':'product';
+  const valid=!!modelRoot&&modelRoot.parent===scene&&modelRoot.userData?.lumenFilmModelKind===expectedKind&&modelRoot.userData?.lumenFilmModelSignature===signature;
+  if(!valid){
+    const previousMode=state.mode;
+    try{
+      // Always build the film source from the current product-design data, not from
+      // whichever view (firework, show, render or billboard) was active previously.
+      if(filmBaseRoot&&filmBase&&filmBaseRoot===modelRoot){filmRestoreBase()}
+      filmBase=null;filmBaseRoot=null;
+      state.mode='product';
+      lastModelViewKey=null;
+      buildModel();
+    }catch(error){
+      console.error('Product Film scene rebuild failed:',error);
+      return false;
+    }finally{
+      state.mode=previousMode;
+    }
+    if(!modelRoot||modelRoot.parent!==scene)return false;
+    // buildModel may have requested an animated fit. Finish it deterministically
+    // before capturing the base pose used by all film keyframes.
+    if(cameraTween){
+      const tween=cameraTween;
+      camera.position.copy(tween.to);
+      if(orbit?.target)orbit.target.copy(tween.targetTo);
+      camera.lookAt(tween.targetTo);
+      cameraTween=null;
+    }
+    modelRoot.userData=modelRoot.userData||{};
+    modelRoot.userData.lumenFilmModelKind=expectedKind;
+    modelRoot.userData.lumenFilmModelSignature=signature;
+    modelRoot.visible=true;
+    modelRoot.updateWorldMatrix?.(true,true);
+    try{updateBillboardSurface()}catch{}
+    filmBase=null;filmBaseRoot=null;
+    filmCaptureBase();
+  }
+  if(modelRoot){modelRoot.visible=true;modelRoot.updateWorldMatrix?.(true,true)}
+  if(filmBaseRoot!==modelRoot||!filmBase)filmCaptureBase();
+  return !!modelRoot&&modelRoot.parent===scene&&!!filmBase;
+}
+
+// The product intro is a native 3D scene, rendered into the currently visible
+// effects canvas while its timeline clip is active in Firework, Show and Render.
+filmRenderShowIntro=function(){
+  const intro=state.filmStudio?.intro;
+  const modes=['effects','show','render'];
+  const track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+  const start=Math.max(0,Number(intro?.start)||0);
+  const duration=Math.max(.1,Number(intro?.duration)||8);
+  const active=!!intro?.enabled&&modes.includes(state.mode)&&track?.visible!==false&&
+    state.playhead>=start&&state.playhead<start+duration;
+  if(!active||!effectRenderer||!camera||!scene){
+    if(filmShowWasActive){
+      try{filmRestoreBase()}catch(error){console.warn('Film base restore:',error)}
+      filmShowWasActive=false;
+    }
+    return false;
+  }
+  try{
+    if(!lumenFilmEnsureProductModel()){
+      if(!filmIntroDiagnosticShown){filmIntroDiagnosticShown=true;toast('Produktvorspann: Das 3D-Produktmodell konnte nicht aufgebaut werden. Siehe technische Diagnose.');}
+      return false;
+    }
+    const local=filmClamp(state.playhead-start,0,Math.min(filmEnsureState().duration,duration));
+    filmApplyAt(local,true);
+    // Match the product camera to the visible effects canvas in all three modes.
+    const w=effectRenderer.domElement?.width||1,h=effectRenderer.domElement?.height||1;
+    if(w>0&&h>0&&Math.abs(camera.aspect-w/h)>.0001){camera.aspect=w/h;camera.updateProjectionMatrix()}
+    effectRenderer.setRenderTarget(null);
+    effectRenderer.setScissorTest(false);
+    effectRenderer.autoClear=true;
+    filmRenderPost(effectRenderer,local,camera);
+    filmShowWasActive=true;
+    filmIntroDiagnosticShown=false;
+    return true;
+  }catch(error){
+    console.error('Product Film intro render failed:',error);
+    try{
+      effectRenderer.setRenderTarget(null);
+      effectRenderer.setScissorTest(false);
+      effectRenderer.autoClear=true;
+      effectRenderer.clear(true,true,true);
+      effectRenderer.render(scene,camera);
+    }catch(fallbackError){console.error('Product Film intro fallback failed:',fallbackError)}
+    if(!filmIntroDiagnosticShown){filmIntroDiagnosticShown=true;toast('Produktvorspann konnte nicht dargestellt werden: '+(error?.message||String(error)))}
+    return false;
+  }
+};
+let filmIntroDiagnosticShown=false;
+
+// Ensure the native product-film lane survives every normal timeline rebuild.
+function lumenEnsureProductFilmTrack(){
+  const intro=state.filmStudio?.intro;
+  if(!intro?.enabled)return null;
+  let track=state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+  if(!track){
+    track={id:'track-product-film',name:'Produktvorspann',kind:'film',height:46,volume:1,muted:false,solo:false,locked:false,collapsed:false,visible:true};
+    state.tracks.unshift(track);
+  }else{
+    track.id=track.id||'track-product-film';
+    track.kind='film';
+    if(!track.name)track.name='Produktvorspann';
+    if(!Number.isFinite(Number(track.height)))track.height=46;
+    if(track.visible===undefined)track.visible=true;
+  }
+  return track;
+}
+const lumenFilmOriginalRenderTimelineV9=renderTimeline;
+renderTimeline=function(...args){
+  const track=lumenEnsureProductFilmTrack();
+  const result=lumenFilmOriginalRenderTimelineV9.apply(this,args);
+  const intro=state.filmStudio?.intro;
+  const area=document.getElementById('trackArea');
+  if(!area)return result;
+  area.querySelectorAll('.film-intro-clip').forEach(node=>node.remove());
+  if(!intro?.enabled||!track)return result;
+  const row=area.querySelector('[data-track-id="'+CSS.escape(track.id)+'"]');
+  if(!row)return result;
+  const clip=document.createElement('button');
+  clip.type='button';
+  clip.className='clip film-intro-clip';
+  clip.dataset.kind='film';
+  clip.dataset.id='product-film-intro';
+  clip.dataset.trackId=track.id;
+  clip.style.left=(Math.max(0,Number(intro.start)||0)*timelineZoom)+'px';
+  clip.style.width=Math.max(48,(Number(intro.duration)||8)*timelineZoom)+'px';
+  clip.style.top=track.collapsed?'2px':'7px';
+  clip.style.height=track.collapsed?'19px':'30px';
+  clip.style.position='absolute';
+  clip.style.opacity=track.visible===false?'.42':'1';
+  clip.textContent='PRODUCT FILM · NATIVE 3D';
+  clip.title='Produktvorspann · '+Number(intro.duration||8).toFixed(2)+' s · Doppelklick zum Bearbeiten';
+  clip.addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();
+    state.selectedTrackId=track.id;
+    setPlayhead(Math.max(0,Number(intro.start)||0));
+    renderTrackLabels();
+  });
+  clip.addEventListener('dblclick',e=>{
+    e.preventDefault();e.stopPropagation();
+    filmOpenStudio(state.mode);
+  });
+  row.append(clip);
+  return result;
+};
+
+// Clean up every inline style written by the Film Studio viewport and let the
+// regular mode navigation choose the correct product/effect canvas again.
+const lumenFilmOriginalCloseStudioV9=filmCloseStudio;
+filmCloseStudio=function(...args){
+  if(!filmOpen)return lumenFilmOriginalCloseStudioV9.apply(this,args);
+  const result=lumenFilmOriginalCloseStudioV9.apply(this,args);
+  const restoreStageLayout=()=>{
+    if(filmOpen)return;
+    const stage=document.querySelector('.stage');
+    if(stage){
+      ['position','inset','top','right','bottom','left','width','height','min-width','min-height','display','visibility','opacity','z-index','transform','overflow'].forEach(p=>stage.style.removeProperty(p));
+    }
+    for(const cv of [productCanvas,canvas])if(cv){
+      ['display','visibility','opacity','z-index','position','inset','width','height'].forEach(p=>cv.style.removeProperty(p));
+    }
+    const diagnostic=document.getElementById('filmViewportDiagnostic');
+    if(diagnostic)diagnostic.style.display='none';
+    document.body.classList.remove('film-studio-open');
+    try{renderNav()}catch(error){console.warn('Navigation refresh after Film Studio:',error)}
+    try{resizeThree()}catch(error){console.warn('3D resize after Film Studio:',error)}
+    if(['effects','show','render'].includes(state.mode)&&state.filmStudio?.intro?.enabled){
+      try{lumenFilmEnsureProductModel()}catch(error){console.warn('Film intro model restore:',error)}
+    }
+    invalidateRender();
+  };
+  restoreStageLayout();
+  requestAnimationFrame(()=>requestAnimationFrame(restoreStageLayout));
+  setTimeout(restoreStageLayout,170);
+  const back=document.getElementById('filmBack');if(back)back.textContent='← Produktstudio';
+  return result;
+};
+
+// Use a contextual return label and always preserve the actual tab that opened Film Studio.
+const lumenFilmOriginalOpenStudioV9=filmOpenStudio;
+filmOpenStudio=function(returnMode=null){
+  const result=lumenFilmOriginalOpenStudioV9.call(this,returnMode);
+  if(filmOpen){
+    const labels={product:'← Produktstudio',package:'← Verpackung',billboard:'← Werbetafel',effects:'← Feuerwerk',show:'← Show-Editor',render:'← Render & Export',overview:'← Übersicht'};
+    const back=document.getElementById('filmBack');
+    if(back)back.textContent=labels[filmReturnMode]||'← Zurück';
+  }
+  return result;
+};
+const filmBackButtonV9=document.getElementById('filmBack');
+if(filmBackButtonV9)filmBackButtonV9.onclick=filmCloseStudio;
+
+// Keep preview output and current scene synchronized after navigation changes.
+const lumenFilmOriginalRenderNavV9=renderNav;
+renderNav=function(...args){
+  const result=lumenFilmOriginalRenderNavV9.apply(this,args);
+  if(!['effects','show','render'].includes(state.mode)&&filmShowWasActive){
+    try{filmRestoreBase()}catch(error){console.warn('Film intro restore after navigation:',error)}
+    filmShowWasActive=false;
+  }
+  return result;
+};
+
+const lumenFilmFixStylesV9=document.createElement('style');
+lumenFilmFixStylesV9.textContent=`
+.film-intro-clip{z-index:5;display:flex;align-items:center;justify-content:flex-start;padding:0 9px;min-width:48px;box-sizing:border-box;border:1px solid #e1bc6c!important;border-radius:4px;background:linear-gradient(100deg,#6b5128,#302719 70%,#1d2020)!important;color:#ffedc5!important;font:700 9px Inter,Arial,sans-serif;letter-spacing:.045em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 0 0 1px #ffffff18,0 2px 6px #0007}
+.film-intro-clip:hover{filter:brightness(1.18);box-shadow:0 0 0 1px #f4d18c,0 0 12px #d8b15a66}
+`;
+document.head.append(lumenFilmFixStylesV9);
+
+
 /* End Lumen Studio comprehensive upgrade v1.1 */
 
 
