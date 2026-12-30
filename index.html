@@ -4754,7 +4754,7 @@ document.head.append(lumenFilmFixStylesV9);
   }
   const lumenOriginalUpdateBillboardSurfaceParity = updateBillboardSurface;
   updateBillboardSurface = function(...args){
-    const result = lumenOriginalUpdateBillboardSurface.apply(this,args);
+    const result = lumenOriginalUpdateBillboardSurfaceParity.apply(this,args);
     lumenEnsureBillboardInShowScene();
     return result;
   };
