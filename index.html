@@ -5574,6 +5574,207 @@ document.head.append(lumenFilmFixStylesV9);
   if(typeof filmRenderPresetList==='function')filmRenderPresetList();
 })();
 
+
+
+/* Lumen Studio: exact Product Film renderer parity + persistent billboard + no tab jump. */
+(function installFinalProductParityAndBillboardStability(){
+  'use strict';
+  let lumenShowIntroCanvasActive = false;
+  let lumenShowIntroAspectBefore = null;
+  let lumenShowIntroDiagnostic = false;
+  let lumenPinnedTextLayerId = null;
+
+  function lumenSetShowIntroCanvas(active){
+    const inShowModes = ['effects','show','render'].includes(state.mode);
+    if(active && inShowModes){
+      productCanvas?.classList.add('active');
+      canvas?.classList.remove('active');
+      lumenShowIntroCanvasActive = true;
+      return;
+    }
+    if(inShowModes){
+      productCanvas?.classList.remove('active');
+      canvas?.classList.add('active');
+    }
+    lumenShowIntroCanvasActive = false;
+  }
+
+  function lumenRestoreFilmPreviewBase(){
+    try{ if(filmShowWasActive) filmRestoreBase(); }catch(error){ console.warn('Film intro base restore:',error); }
+    filmShowWasActive = false;
+    if(lumenShowIntroAspectBefore!==null && camera){
+      camera.aspect = lumenShowIntroAspectBefore;
+      camera.updateProjectionMatrix();
+    }
+    lumenShowIntroAspectBefore = null;
+    lumenSetShowIntroCanvas(false);
+  }
+
+  // Use the exact same WebGLRenderer, canvas, scene, camera and post-processing
+  // pipeline as the Product Film editor. Do not copy renderer settings to the
+  // effects renderer: that creates a second, subtly different image pipeline.
+  filmRenderShowIntro = function(){
+    const intro = state.filmStudio?.intro;
+    const track = state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film');
+    const start = Math.max(0,Number(intro?.start)||0);
+    const duration = Math.max(.1,Number(intro?.duration)||8);
+    const active = !!intro?.enabled && ['effects','show','render'].includes(state.mode) &&
+      track?.visible!==false && Number(state.playhead)>=start && Number(state.playhead)<start+duration;
+
+    if(!active || !renderer || !camera || !scene){
+      if(lumenShowIntroCanvasActive || filmShowWasActive) lumenRestoreFilmPreviewBase();
+      else lumenSetShowIntroCanvas(false);
+      return false;
+    }
+
+    try{
+      if(typeof lumenFilmEnsureProductModel==='function' && !lumenFilmEnsureProductModel()){
+        throw new Error('Das Produktmodell ist für den Vorspann nicht verfügbar.');
+      }
+      if(!modelRoot || modelRoot.parent!==scene || !renderer.domElement){
+        throw new Error('Produktmodell oder Produkt-Renderer fehlt in der gemeinsamen Szene.');
+      }
+      if(lumenShowIntroAspectBefore===null) lumenShowIntroAspectBefore=Number(camera.aspect)||1;
+      const rect = productCanvas?.getBoundingClientRect?.();
+      const width = Math.max(1,Math.round(rect?.width || productCanvas?.clientWidth || 1));
+      const height = Math.max(1,Math.round(rect?.height || productCanvas?.clientHeight || 1));
+      const aspect = width/height;
+      if(Math.abs((Number(camera.aspect)||1)-aspect)>.0001){ camera.aspect=aspect; camera.updateProjectionMatrix(); }
+
+      const local = filmClamp(Number(state.playhead)-start,0,Math.min(filmEnsureState().duration,duration));
+      // Same absolute-time evaluation as the Film Studio preview.
+      filmApplyAt(local,true);
+      if(typeof modelRoot.updateWorldMatrix==='function') modelRoot.updateWorldMatrix(true,true);
+      scene.updateMatrixWorld?.(true);
+      lumenSetShowIntroCanvas(true);
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(false);
+      renderer.autoClear=true;
+      renderer.clear(true,true,true);
+      filmRenderPost(renderer,local,camera);
+      filmShowWasActive=true;
+      lumenShowIntroDiagnostic=false;
+      return true;
+    }catch(error){
+      console.error('Lumen exact Product Film intro render failed:',error);
+      lumenRestoreFilmPreviewBase();
+      if(!lumenShowIntroDiagnostic){
+        lumenShowIntroDiagnostic=true;
+        try{toast('Produktvorspann konnte nicht wie im Filmstudio gerendert werden: '+(error?.message||String(error)));}catch{}
+      }
+      return false;
+    }
+  };
+
+  // A billboard must be a persistent object in the shared show/effects scene.
+  // Reattach it after scene rebuilds and keep its transform synchronized with the
+  // project data. The normal Billboard tab uses its own product canvas/modelRoot.
+  function lumenEnsurePersistentBillboard(){
+    if(!THREE || !effectScene || !state?.billboard) return;
+    const showMode = ['effects','show','render'].includes(state.mode);
+    if(!billboardShowGroup){
+      billboardShowGroup=createBillboardModel();
+    }
+    if(billboardShowGroup.parent!==effectScene) effectScene.add(billboardShowGroup);
+    const bb=state.billboard;
+    billboardShowGroup.position.fromArray(Array.isArray(bb.position)?bb.position:[3.8,-1.15,-3.6]);
+    billboardShowGroup.rotation.y=Number(bb.rotationY)||0;
+    billboardShowGroup.visible=showMode;
+    billboardShowGroup.updateWorldMatrix?.(true,true);
+    if(showMode) effectScene.updateMatrixWorld?.(true);
+  }
+
+  const lumenPreviousUpdateBillboardSurfaceFinal = updateBillboardSurface;
+  updateBillboardSurface = function(...args){
+    const result=lumenPreviousUpdateBillboardSurfaceFinal.apply(this,args);
+    lumenEnsurePersistentBillboard();
+    return result;
+  };
+
+  const lumenPreviousUpdateEffectSceneFinal = updateEffectScene;
+  updateEffectScene = function(...args){
+    lumenEnsurePersistentBillboard();
+    const result=lumenPreviousUpdateEffectSceneFinal.apply(this,args);
+    // The effect renderer can rebuild particle nodes during this call. Reassert
+    // billboard attachment/visibility after that work as well for the next frame.
+    lumenEnsurePersistentBillboard();
+    return result;
+  };
+
+  const lumenPreviousBuildModelFinal = buildModel;
+  buildModel = function(...args){
+    const result=lumenPreviousBuildModelFinal.apply(this,args);
+    lumenEnsurePersistentBillboard();
+    return result;
+  };
+
+  const lumenPreviousInitEffectEngineFinal = initEffectEngine;
+  initEffectEngine = function(...args){
+    const result=lumenPreviousInitEffectEngineFinal.apply(this,args);
+    lumenEnsurePersistentBillboard();
+    return result;
+  };
+
+  const lumenPreviousRenderNavFinal = renderNav;
+  renderNav = function(...args){
+    const result=lumenPreviousRenderNavFinal.apply(this,args);
+    if(!['effects','show','render'].includes(state.mode)){
+      if(lumenShowIntroCanvasActive || filmShowWasActive) lumenRestoreFilmPreviewBase();
+    }else if(!state.filmStudio?.intro?.enabled || state.tracks?.find(t=>t.id==='track-product-film'||t.kind==='film')?.visible===false){
+      lumenSetShowIntroCanvas(false);
+    }
+    lumenEnsurePersistentBillboard();
+    return result;
+  };
+
+  // Selecting/editing a billboard layer from another workspace must preserve the
+  // active top-level tab. Only the right inspector is switched to the layer editor.
+  const lumenPreviousRenderInspectorFinal = renderInspector;
+  renderInspector = function(...args){
+    const layer=lumenPinnedTextLayerId
+      ? state.billboard?.layers?.find(x=>String(x.id)===String(lumenPinnedTextLayerId))
+      : null;
+    if(layer && state.mode!=='billboard'){
+      state.billboard.selectedLayerId=layer.id;
+      const host=document.getElementById('inspector');
+      if(host && typeof renderBillboardInspector==='function'){
+        renderBillboardInspector(host);
+        return;
+      }
+    }
+    if(lumenPinnedTextLayerId && !layer) lumenPinnedTextLayerId=null;
+    return lumenPreviousRenderInspectorFinal.apply(this,args);
+  };
+
+  const lumenPreviousTimelineSelectionFinal = updateTimelineSelection;
+  updateTimelineSelection = function(kind,item,add){
+    const previousMode=state.mode;
+    const result=lumenPreviousTimelineSelectionFinal.call(this,kind,item,add);
+    if(kind==='text' && item){
+      state.mode=previousMode;
+      state.billboard.selectedLayerId=item.id;
+      lumenPinnedTextLayerId=String(item.id);
+      renderInspector();
+      invalidateRender();
+    }else if(kind!=='text'){
+      lumenPinnedTextLayerId=null;
+    }
+    return result;
+  };
+
+  document.addEventListener('click',event=>{
+    const nav=event.target?.closest?.('.nav button[data-mode]');
+    if(nav){
+      lumenPinnedTextLayerId=null;
+      if(nav.dataset.mode!=='effects' && nav.dataset.mode!=='show' && nav.dataset.mode!=='render'){
+        if(lumenShowIntroCanvasActive || filmShowWasActive) lumenRestoreFilmPreviewBase();
+      }
+    }
+  },true);
+
+  // Initial repair for a project that opens directly in a show workspace.
+  try{lumenEnsurePersistentBillboard()}catch(error){console.warn('Persistent billboard initialization:',error)}
+})();
 </script>\n<style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
     border-width: 1px;
