@@ -6789,7 +6789,7 @@ document.head.append(lumenFilmFixStylesV9);
     }
     if(!lumenShowFaceKey){
       lumenShowFaceKey=scene.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||viewCamera.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||null;
-      if(!lumenShowFaceKey)lumenShowFaceKey=new THREE.PointLight('#fff0d6',54,20,2);
+      if(!lumenShowFaceKey)lumenShowFaceKey=new THREE.PointLight('#fff0d6',82,24,2);
       lumenShowFaceKey.name='Product Studio Front Key';
     }
     if(lumenShowFaceKey.parent!==scene){lumenShowFaceKey.parent?.remove(lumenShowFaceKey);scene.add(lumenShowFaceKey);}
@@ -6797,13 +6797,9 @@ document.head.append(lumenFilmFixStylesV9);
     viewCamera.getWorldPosition(faceKeyPosition);viewCamera.getWorldDirection(faceKeyDirection);
     lumenShowFaceKey.position.copy(faceKeyPosition).addScaledVector(faceKeyDirection,1.1);
     lumenShowFaceKey.visible=true;
-    lumenShowFaceKey.intensity=54;
-    lumenShowFaceKey.distance=20;
-    lumenShowFaceKey.decay=2;
-    if(keyLight)keyLight.intensity=Math.max(Number(keyLight.intensity)||0,5.2);
-    if(fillLight){fillLight.position.copy(viewCamera.position);fillLight.color.set('#fff5e3');fillLight.intensity=Math.max(Number(fillLight.intensity)||0,4.8);}
-    if(rimLight)rimLight.intensity=Math.max(Number(rimLight.intensity)||0,2.4);
-    renderer.toneMappingExposure=Math.max(Number(renderer.toneMappingExposure)||1,1.82);
+    lumenShowFaceKey.intensity=150;
+    lumenShowFaceKey.distance=40;
+    lumenShowFaceKey.decay=1.6;
     const warmFill=new THREE.Color('#fff2d6');
     modelRoot.traverse(object=>{
       if(!object.isMesh)return;
@@ -6818,12 +6814,15 @@ document.head.append(lumenFilmFixStylesV9);
           toneMapped:material.toneMapped
         });
         // High metalness goes nearly black without a strong HDR reflection. Keep the product finish readable.
-        if(Number.isFinite(material.metalness))material.metalness=Math.min(material.metalness,.38);
+        if(Number.isFinite(material.metalness))material.metalness=Math.min(material.metalness,.22);
         if(Number.isFinite(material.roughness))material.roughness=Math.max(.38,Math.min(.72,material.roughness));
         if(material.emissive){
-          material.emissive.copy(material.color).lerp(warmFill,.3);
-          if(material.map&&'emissiveMap' in material)material.emissiveMap=material.map;
-          material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,1.15);
+          // Keep the artwork texture in the diffuse channel. An emissive map
+          // made its already dark print texture black again in the Show render.
+          if('emissiveMap' in material)material.emissiveMap=null;
+          const artworkSurface=!!object.userData?.artwork;
+          material.emissive.copy(material.color).lerp(warmFill,artworkSurface ? 0.62 : 0.34);
+          material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,artworkSurface ? 2.1 : 1.15);
         }else if('color' in material){
           material.color.lerp(warmFill,.34);
         }
@@ -6836,13 +6835,24 @@ document.head.append(lumenFilmFixStylesV9);
   filmApplyAt=function(time,showMode=false){
     const result=lumenApplyAtBeforeProductLightRender.call(this,time,showMode);
     lumenApplyProductLightingNow(!!showMode,camera);
+    if(showMode&&filmBase){
+      // Product-only illumination must not lift the stage or the environment.
+      if(keyLight&&filmBase.key){keyLight.intensity=filmValue('light.keyIntensity',time,filmBase.key.intensity);keyLight.color.set(filmValue('light.keyColor',time,'#ffe6c6'));keyLight.position.fromArray(filmValue('light.keyPosition',time,filmBase.key.position.toArray()));}
+      if(fillLight&&filmBase.fill){fillLight.intensity=filmValue('light.fillIntensity',time,filmBase.fill.intensity);fillLight.color.set(filmValue('light.fillColor',time,'#c9dcff'));fillLight.position.fromArray(filmValue('light.fillPosition',time,filmBase.fill.position.toArray()));}
+      if(rimLight&&filmBase.rim){rimLight.intensity=filmValue('light.rimIntensity',time,filmBase.rim.intensity);rimLight.color.set(filmValue('light.rimColor',time,'#e5d6b3'));rimLight.position.fromArray(filmValue('light.rimPosition',time,filmBase.rim.position.toArray()));}
+      if(ambientLight)ambientLight.intensity=0.82;
+      if(topLight)topLight.intensity=0.75;
+      const exposure=filmValue('grade.exposure',time,.88);
+      if(renderer)renderer.toneMappingExposure=exposure;
+      if(effectRenderer)effectRenderer.toneMappingExposure=exposure;
+    }
     return result;
   };
   const lumenRenderPostBeforeProductLight=filmRenderPost;
   filmRenderPost=function(targetRenderer,time,viewCamera=camera){
     const intro=state.filmStudio?.intro,start=Math.max(0,Number(intro?.start)||0),duration=Math.max(.1,Number(intro?.duration)||8);
     const active=!!intro?.enabled&&['effects','show','render'].includes(state.mode)&&Number(state.playhead)>=start&&Number(state.playhead)<start+duration;
-    if(targetRenderer===renderer)lumenApplyProductLightingNow(active,viewCamera||camera);
+    if(targetRenderer===renderer||targetRenderer===effectRenderer)lumenApplyProductLightingNow(active,viewCamera||camera);
     return lumenRenderPostBeforeProductLight.apply(this,arguments);
   };
   const lumenRestoreBaseBeforeProductLight=filmRestoreBase;
@@ -6852,10 +6862,14 @@ document.head.append(lumenFilmFixStylesV9);
   lumenUpdateFilmPlayheadHeight=function(){
     const marker=document.getElementById('filmPlayhead'),scroller=document.getElementById('filmTimeScroll'),ruler=document.getElementById('filmRuler'),rows=document.getElementById('filmTrackRows'),labels=document.getElementById('filmTrackLabels');
     if(!marker||!scroller)return;
-    const extent=node=>node?[...node.children].reduce((sum,child)=>sum+Math.max(child.offsetHeight||0,Number.parseFloat(getComputedStyle(child).height)||0),0):0;
-    const rowsHeight=Math.max(extent(rows),rows?.scrollHeight||0);
-    const labelsHeight=Math.max(extent(labels),labels?.scrollHeight||0);
-    const height=Math.max((ruler?.offsetHeight||25)+rowsHeight,labelsHeight,scroller.clientHeight||0);
+    const extent=(node,exclude=null)=>node?[...node.children].filter(child=>child!==exclude).reduce((sum,child)=>sum+Math.max(child.offsetHeight||0,Number.parseFloat(getComputedStyle(child).height)||0),0):0;
+    const rulerHeight=ruler?.offsetHeight||25;
+    const rowsHeight=Math.max(rows?.scrollHeight||0,rows?.offsetHeight||0,rows?.getBoundingClientRect?.().height||0,extent(rows,marker));
+    const labelSpacer=labels?.querySelector('.film-label-ruler-spacer')?.offsetHeight||rulerHeight;
+    const labelsHeight=Math.max(0,extent(labels)-labelSpacer);
+    const height=Math.ceil(Math.max(rowsHeight,labelsHeight,Math.max(0,(scroller.scrollHeight||0)-rulerHeight),Math.max(0,(scroller.clientHeight||0)-rulerHeight)));
+    if(rows&&marker.parentElement!==rows)rows.append(marker);
+    if(rows)rows.style.position='relative';
     marker.style.position='absolute';marker.style.top='0';marker.style.bottom='auto';marker.style.height=height+'px';marker.style.minHeight=height+'px';marker.style.left=(filmEnsureState().playhead*filmEnsureState().zoom)+'px';marker.style.pointerEvents='none';
   };
   requestAnimationFrame(lumenUpdateFilmPlayheadHeight);
@@ -6870,6 +6884,19 @@ document.head.append(lumenFilmFixStylesV9);
         const group=groups[index],ai=header.querySelector('.film-ai-generate');if(group!==undefined&&ai)ai.dataset.lumenFilmAiGroup=group;
       });
     }
+    return result;
+  };
+  const lumenFilmBuildBeforePlayheadLayer=filmBuildTimeline;
+  filmBuildTimeline=function(...args){
+    const result=lumenFilmBuildBeforePlayheadLayer.apply(this,args);
+    const rows=document.getElementById('filmTrackRows'),marker=document.getElementById('filmPlayhead');
+    if(rows&&marker){rows.append(marker);rows.style.position='relative';requestAnimationFrame(lumenUpdateFilmPlayheadHeight);}
+    return result;
+  };
+  const lumenFilmRenderBeforePlayheadHeight=filmRenderTimeline;
+  filmRenderTimeline=function(...args){
+    const result=lumenFilmRenderBeforePlayheadHeight.apply(this,args);
+    requestAnimationFrame(lumenUpdateFilmPlayheadHeight);
     return result;
   };
   if(filmOpen)filmRender();
