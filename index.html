@@ -6655,12 +6655,13 @@ document.head.append(lumenFilmFixStylesV9);
     const result=lumenApplyAtBeforeCameraProductLight.call(this,time,showMode);
     if(showMode&&renderer&&camera&&THREE){
       if(!lumenShowProductFaceLight){
-        lumenShowProductFaceLight=new THREE.PointLight('#fff0d0',48,18,2);
+        lumenShowProductFaceLight=scene.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||new THREE.PointLight('#fff0d0',48,18,2);
         lumenShowProductFaceLight.name='Show Product Face Key';
-        camera.add(lumenShowProductFaceLight);
-        lumenShowProductFaceLight.position.set(0,0,-1.15);
       }
-      if(lumenShowProductFaceLight.parent!==camera)camera.add(lumenShowProductFaceLight);
+      if(lumenShowProductFaceLight.parent!==scene){lumenShowProductFaceLight.parent?.remove(lumenShowProductFaceLight);scene.add(lumenShowProductFaceLight);}
+      const productLightPosition=new THREE.Vector3(),productLightDirection=new THREE.Vector3();
+      camera.getWorldPosition(productLightPosition);camera.getWorldDirection(productLightDirection);
+      lumenShowProductFaceLight.position.copy(productLightPosition).addScaledVector(productLightDirection,1.15);
       lumenShowProductFaceLight.visible=true;
       lumenShowProductFaceLight.intensity=48;
       lumenShowProductFaceLight.distance=18;
@@ -6763,24 +6764,38 @@ document.head.append(lumenFilmFixStylesV9);
   // Reinforce the product surface itself with a camera-facing studio key, separate from the backdrop.
   let lumenShowFaceKey=null;
   const lumenShowMaterialBases=new Map();
+  const lumenRestoreProductMaterials=(clear=true)=>{
+    const filmBaseMaterials=new Set((filmBase?.materials||[]).map(entry=>entry.material));
+    for(const [material,base] of lumenShowMaterialBases){
+      if(!material)continue;
+      if('emissiveMap' in material)material.emissiveMap=base.emissiveMap||null;
+      if('toneMapped' in material)material.toneMapped=base.toneMapped;
+      // filmRestoreBase owns the keyed body/accent materials; restore cached values for all others.
+      if(!filmBaseMaterials.has(material)){
+        if(material.emissive&&base.emissive)material.emissive.copy(base.emissive);
+        if(Number.isFinite(base.emissiveIntensity))material.emissiveIntensity=base.emissiveIntensity;
+        if(Number.isFinite(base.metalness))material.metalness=base.metalness;
+        if(Number.isFinite(base.roughness))material.roughness=base.roughness;
+      }
+      material.needsUpdate=true;
+    }
+    if(clear)lumenShowMaterialBases.clear();
+  };
   const lumenApplyProductLightingNow=(active,viewCamera=camera)=>{
     if(!active||!renderer||!viewCamera||!modelRoot){
       if(lumenShowFaceKey)lumenShowFaceKey.visible=false;
-      for(const [material,base] of lumenShowMaterialBases){
-        if(material.emissive&&base.emissive)material.emissive.copy(base.emissive);
-        if(Number.isFinite(base.emissiveIntensity))material.emissiveIntensity=base.emissiveIntensity;
-        material.needsUpdate=true;
-      }
-      lumenShowMaterialBases.clear();
+      lumenRestoreProductMaterials(true);
       return;
     }
     if(!lumenShowFaceKey){
-      lumenShowFaceKey=viewCamera.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||null;
+      lumenShowFaceKey=scene.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||viewCamera.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||null;
       if(!lumenShowFaceKey)lumenShowFaceKey=new THREE.PointLight('#fff0d6',54,20,2);
       lumenShowFaceKey.name='Product Studio Front Key';
-      viewCamera.add(lumenShowFaceKey);
-    }else if(lumenShowFaceKey.parent!==viewCamera)viewCamera.add(lumenShowFaceKey);
-    lumenShowFaceKey.position.set(0,0,-1.1);
+    }
+    if(lumenShowFaceKey.parent!==scene){lumenShowFaceKey.parent?.remove(lumenShowFaceKey);scene.add(lumenShowFaceKey);}
+    const faceKeyPosition=new THREE.Vector3(),faceKeyDirection=new THREE.Vector3();
+    viewCamera.getWorldPosition(faceKeyPosition);viewCamera.getWorldDirection(faceKeyDirection);
+    lumenShowFaceKey.position.copy(faceKeyPosition).addScaledVector(faceKeyDirection,1.1);
     lumenShowFaceKey.visible=true;
     lumenShowFaceKey.intensity=54;
     lumenShowFaceKey.distance=20;
@@ -6793,10 +6808,26 @@ document.head.append(lumenFilmFixStylesV9);
     modelRoot.traverse(object=>{
       if(!object.isMesh)return;
       for(const material of (Array.isArray(object.material)?object.material:[object.material])){
-        if(!material?.emissive||!material.color)continue;
-        if(!lumenShowMaterialBases.has(material))lumenShowMaterialBases.set(material,{emissive:material.emissive.clone(),emissiveIntensity:Number(material.emissiveIntensity)||0});
-        material.emissive.copy(material.color).lerp(warmFill,.22);
-        material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,.9);
+        if(!material?.color)continue;
+        if(!lumenShowMaterialBases.has(material))lumenShowMaterialBases.set(material,{
+          emissive:material.emissive?.clone?.()||null,
+          emissiveIntensity:Number(material.emissiveIntensity)||0,
+          emissiveMap:material.emissiveMap||null,
+          metalness:Number.isFinite(material.metalness)?material.metalness:null,
+          roughness:Number.isFinite(material.roughness)?material.roughness:null,
+          toneMapped:material.toneMapped
+        });
+        // High metalness goes nearly black without a strong HDR reflection. Keep the product finish readable.
+        if(Number.isFinite(material.metalness))material.metalness=Math.min(material.metalness,.38);
+        if(Number.isFinite(material.roughness))material.roughness=Math.max(.38,Math.min(.72,material.roughness));
+        if(material.emissive){
+          material.emissive.copy(material.color).lerp(warmFill,.3);
+          if(material.map&&'emissiveMap' in material)material.emissiveMap=material.map;
+          material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,1.15);
+        }else if('color' in material){
+          material.color.lerp(warmFill,.34);
+        }
+        if('toneMapped' in material)material.toneMapped=false;
         material.needsUpdate=true;
       }
     });
@@ -6815,7 +6846,7 @@ document.head.append(lumenFilmFixStylesV9);
     return lumenRenderPostBeforeProductLight.apply(this,arguments);
   };
   const lumenRestoreBaseBeforeProductLight=filmRestoreBase;
-  filmRestoreBase=function(...args){const result=lumenRestoreBaseBeforeProductLight.apply(this,args);if(lumenShowFaceKey)lumenShowFaceKey.visible=false;lumenShowMaterialBases.clear();return result;};
+  filmRestoreBase=function(...args){const result=lumenRestoreBaseBeforeProductLight.apply(this,args);if(lumenShowFaceKey)lumenShowFaceKey.visible=false;lumenRestoreProductMaterials(true);return result;};
 
   // Keep the playhead line through every rendered category, including content beyond the viewport.
   lumenUpdateFilmPlayheadHeight=function(){
