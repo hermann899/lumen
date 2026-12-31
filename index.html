@@ -6756,6 +6756,160 @@ document.head.append(lumenFilmFixStylesV9);
   renderTrackLabels();
 })();
 
+
+(() => {
+  'use strict';
+
+  // Reinforce the product surface itself with a camera-facing studio key, separate from the backdrop.
+  let lumenShowFaceKey=null;
+  const lumenShowMaterialBases=new Map();
+  const lumenApplyProductLightingNow=(active,viewCamera=camera)=>{
+    if(!active||!renderer||!viewCamera||!modelRoot){
+      if(lumenShowFaceKey)lumenShowFaceKey.visible=false;
+      for(const [material,base] of lumenShowMaterialBases){
+        if(material.emissive&&base.emissive)material.emissive.copy(base.emissive);
+        if(Number.isFinite(base.emissiveIntensity))material.emissiveIntensity=base.emissiveIntensity;
+        material.needsUpdate=true;
+      }
+      lumenShowMaterialBases.clear();
+      return;
+    }
+    if(!lumenShowFaceKey){
+      lumenShowFaceKey=viewCamera.children.find(child=>child.isPointLight&&/Product Face Key|Product Studio Front Key/i.test(child.name||''))||null;
+      if(!lumenShowFaceKey)lumenShowFaceKey=new THREE.PointLight('#fff0d6',54,20,2);
+      lumenShowFaceKey.name='Product Studio Front Key';
+      viewCamera.add(lumenShowFaceKey);
+    }else if(lumenShowFaceKey.parent!==viewCamera)viewCamera.add(lumenShowFaceKey);
+    lumenShowFaceKey.position.set(0,0,-1.1);
+    lumenShowFaceKey.visible=true;
+    lumenShowFaceKey.intensity=54;
+    lumenShowFaceKey.distance=20;
+    lumenShowFaceKey.decay=2;
+    if(keyLight)keyLight.intensity=Math.max(Number(keyLight.intensity)||0,5.2);
+    if(fillLight){fillLight.position.copy(viewCamera.position);fillLight.color.set('#fff5e3');fillLight.intensity=Math.max(Number(fillLight.intensity)||0,4.8);}
+    if(rimLight)rimLight.intensity=Math.max(Number(rimLight.intensity)||0,2.4);
+    renderer.toneMappingExposure=Math.max(Number(renderer.toneMappingExposure)||1,1.82);
+    const warmFill=new THREE.Color('#fff2d6');
+    modelRoot.traverse(object=>{
+      if(!object.isMesh)return;
+      for(const material of (Array.isArray(object.material)?object.material:[object.material])){
+        if(!material?.emissive||!material.color)continue;
+        if(!lumenShowMaterialBases.has(material))lumenShowMaterialBases.set(material,{emissive:material.emissive.clone(),emissiveIntensity:Number(material.emissiveIntensity)||0});
+        material.emissive.copy(material.color).lerp(warmFill,.22);
+        material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,.9);
+        material.needsUpdate=true;
+      }
+    });
+  };
+  const lumenApplyAtBeforeProductLightRender=filmApplyAt;
+  filmApplyAt=function(time,showMode=false){
+    const result=lumenApplyAtBeforeProductLightRender.call(this,time,showMode);
+    lumenApplyProductLightingNow(!!showMode,camera);
+    return result;
+  };
+  const lumenRenderPostBeforeProductLight=filmRenderPost;
+  filmRenderPost=function(targetRenderer,time,viewCamera=camera){
+    const intro=state.filmStudio?.intro,start=Math.max(0,Number(intro?.start)||0),duration=Math.max(.1,Number(intro?.duration)||8);
+    const active=!!intro?.enabled&&['effects','show','render'].includes(state.mode)&&Number(state.playhead)>=start&&Number(state.playhead)<start+duration;
+    if(targetRenderer===renderer)lumenApplyProductLightingNow(active,viewCamera||camera);
+    return lumenRenderPostBeforeProductLight.apply(this,arguments);
+  };
+  const lumenRestoreBaseBeforeProductLight=filmRestoreBase;
+  filmRestoreBase=function(...args){const result=lumenRestoreBaseBeforeProductLight.apply(this,args);if(lumenShowFaceKey)lumenShowFaceKey.visible=false;lumenShowMaterialBases.clear();return result;};
+
+  // Keep the playhead line through every rendered category, including content beyond the viewport.
+  lumenUpdateFilmPlayheadHeight=function(){
+    const marker=document.getElementById('filmPlayhead'),scroller=document.getElementById('filmTimeScroll'),ruler=document.getElementById('filmRuler'),rows=document.getElementById('filmTrackRows'),labels=document.getElementById('filmTrackLabels');
+    if(!marker||!scroller)return;
+    const extent=node=>node?[...node.children].reduce((sum,child)=>sum+Math.max(child.offsetHeight||0,Number.parseFloat(getComputedStyle(child).height)||0),0):0;
+    const rowsHeight=Math.max(extent(rows),rows?.scrollHeight||0);
+    const labelsHeight=Math.max(extent(labels),labels?.scrollHeight||0);
+    const height=Math.max((ruler?.offsetHeight||25)+rowsHeight,labelsHeight,scroller.clientHeight||0);
+    marker.style.position='absolute';marker.style.top='0';marker.style.bottom='auto';marker.style.height=height+'px';marker.style.minHeight=height+'px';marker.style.left=(filmEnsureState().playhead*filmEnsureState().zoom)+'px';marker.style.pointerEvents='none';
+  };
+  requestAnimationFrame(lumenUpdateFilmPlayheadHeight);
+
+  // Tag AI buttons with their actual category and show an in-place result after generation.
+  const lumenFilmBuildBeforeAiRouting=filmBuildTimeline;
+  filmBuildTimeline=function(...args){
+    const result=lumenFilmBuildBeforeAiRouting.apply(this,args);
+    if(filmOpen){
+      const groups=[...new Set(filmEnsureState().tracks.map(track=>String(track.group||'Weitere')))];
+      document.querySelectorAll('#filmTrackLabels .film-group-header').forEach((header,index)=>{
+        const group=groups[index],ai=header.querySelector('.film-ai-generate');if(group!==undefined&&ai)ai.dataset.lumenFilmAiGroup=group;
+      });
+    }
+    return result;
+  };
+  if(filmOpen)filmRender();
+
+  const filmSetInlineFeedback=(button,text,title)=>{
+    if(!button)return;
+    button.textContent=text;button.title=title;
+    button.classList.add('lumen-film-feedback');
+    setTimeout(()=>{if(button.isConnected){button.textContent=button.dataset.lumenFilmAiGroup?'✦ KI':button.textContent;button.classList.remove('lumen-film-feedback');}},1800);
+  };
+  const filmFeedbackStyle=document.createElement('style');filmFeedbackStyle.textContent='.film-ai-generate.lumen-film-feedback{min-width:42px;border-color:#c5a35b!important;background:#302718!important;color:#ffe7ae!important}.film-top-actions #filmIntroBtn{min-width:172px}';document.head.append(filmFeedbackStyle);
+  document.addEventListener('click',event=>{
+    const target=event.target instanceof Element?event.target.closest('#filmIntroBtn'):null;
+    if(!target||!filmOpen)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    const before=!!filmEnsureState().intro.enabled;
+    filmEnableIntro();
+    const after=!!filmEnsureState().intro.enabled;
+    target.textContent=after?'Vorspann deaktivieren':'Als Showvorspann aktivieren';
+    target.setAttribute('aria-pressed',String(after));
+    if(after===before){
+      const f=filmEnsureState();f.intro.enabled=!before;
+      if(f.intro.enabled&&!state.tracks.some(track=>track.id==='track-product-film'))state.tracks.unshift({id:'track-product-film',name:'Produktvorspann',kind:'film',height:46,volume:1,muted:false,solo:false,locked:true,collapsed:false,visible:true});
+      if(!f.intro.enabled)state.tracks=state.tracks.filter(track=>track.id!=='track-product-film');
+      filmCommit();renderTimeline();renderSidebar();
+      target.textContent=f.intro.enabled?'Vorspann deaktivieren':'Als Showvorspann aktivieren';
+      target.setAttribute('aria-pressed',String(f.intro.enabled));
+    }
+  },true);
+  document.addEventListener('click',event=>{
+    const target=event.target instanceof Element?event.target.closest('#filmTrackLabels .film-ai-generate[data-lumen-film-ai-group]'):null;
+    if(!target||!filmOpen)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    const group=target.dataset.lumenFilmAiGroup;
+    const f=filmEnsureState(),before=f.tracks.reduce((sum,track)=>sum+track.keys.length,0),oldMessage=f.aiMessage;
+    try{
+      filmGenerateForGroup(group);
+      const current=filmEnsureState(),after=current.tracks.reduce((sum,track)=>sum+track.keys.length,0),added=after-before,updated=after!==before||current.aiMessage!==oldMessage;
+      const button=document.querySelector('#filmTrackLabels .film-ai-generate[data-lumen-film-ai-group="'+CSS.escape(group)+'"]');
+      if(updated)filmSetInlineFeedback(button,added>0?'✓ +'+added:'✓','KI-Ergänzung für '+group+' aktualisiert');
+      else filmSetInlineFeedback(button,'✓','Für '+group+' sind bereits passende Keyframes vorhanden');
+    }catch(error){
+      console.error('Film Studio Kategorie-KI:',error);
+      filmSetInlineFeedback(document.querySelector('#filmTrackLabels .film-ai-generate[data-lumen-film-ai-group="'+CSS.escape(group)+'"]'),'!','KI-Ergänzung fehlgeschlagen: '+(error?.message||error));
+    }
+  },true);
+
+  // Re-route keyboard commands from the document capture phase after reading the visible key selection.
+  document.addEventListener('keydown',event=>{
+    const overlay=document.getElementById('filmOverlay');
+    if(!filmOpen&&(!overlay||overlay.classList.contains('hidden')))return;
+    const target=event.target||document.activeElement;
+    if(target?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]')||target?.isContentEditable)return;
+    const key=String(event.key||'').toLowerCase(),mod=event.ctrlKey||event.metaKey,f=filmEnsureState();
+    const syncSelection=()=>{
+      const ids=[...document.querySelectorAll('#filmTrackRows .film-key.selected')].map(element=>filmKeyId({id:element.dataset.trackId},{id:element.dataset.keyId}));
+      if(ids.length)f.selectedKeys=ids;
+      else if(target?.matches?.('.film-key[data-track-id][data-key-id]'))f.selectedKeys=[filmKeyId({id:target.dataset.trackId},{id:target.dataset.keyId})];
+    };
+    if(mod&&key==='a'){event.preventDefault();event.stopImmediatePropagation();f.selectedKeys=f.tracks.flatMap(track=>track.keys.map(item=>filmKeyId(track,item)));filmRenderTimeline();filmRenderInspector();lumenSyncFilmKeyToolbar();return;}
+    if(mod&&(key==='c'||key==='x')){syncSelection();if(!f.selectedKeys.length)return;event.preventDefault();event.stopImmediatePropagation();filmCopyKeys(key==='x');return;}
+    if(mod&&key==='v'){if(!filmKeyClipboard?.length)return;event.preventDefault();event.stopImmediatePropagation();filmPasteKeys();return;}
+    if(mod&&key==='d'){syncSelection();if(!f.selectedKeys.length)return;event.preventDefault();event.stopImmediatePropagation();filmDuplicateSelectedKeys();lumenSyncFilmKeyToolbar();return;}
+    if(mod&&key==='z'){event.preventDefault();event.stopImmediatePropagation();if(event.shiftKey)document.getElementById('filmRedoTimeline')?.click();else document.getElementById('filmUndoTimeline')?.click();return;}
+    if(mod&&key==='y'){event.preventDefault();event.stopImmediatePropagation();document.getElementById('filmRedoTimeline')?.click();return;}
+    if(key==='delete'||key==='backspace'){syncSelection();if(!f.selectedKeys.length)return;event.preventDefault();event.stopImmediatePropagation();filmDeleteSelectedKeys();lumenSyncFilmKeyToolbar();return;}
+    if(key==='escape'){event.preventDefault();event.stopImmediatePropagation();filmCloseStudio();return;}
+    if(event.code==='Space'){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)filmPlay();}
+  },true);
+})();
+
 </script>
 <style id="lumen-effect-timeline-visuals-v1">
   .clip.effectclip.lumen-effect-colored {
