@@ -5800,7 +5800,7 @@ document.head.append(lumenFilmFixStylesV9);
 
   const lumenAppRoot=document.querySelector('.app');
   function lumenSyncShowTimelineVisibility(){
-    const visible=['billboard','effects','show','render'].includes(state.mode);
+    const visible=['billboard','effects','show','render'].includes(state.mode)&&!filmOpen;
     lumenAppRoot?.classList.toggle('lumen-show-timeline-hidden',!visible);
     const splitter=document.getElementById('timelineSplitter');
     const timeline=document.querySelector('.app>.bottom');
@@ -6538,7 +6538,7 @@ document.head.append(lumenFilmFixStylesV9);
   const lumenPreviousTimelineVisibilityFinal=lumenSyncShowTimelineVisibility;
   lumenSyncShowTimelineVisibility=function(...args){
     lumenPreviousTimelineVisibilityFinal?.apply(this,args);
-    const visible=['billboard','effects','show','render'].includes(state.mode);
+    const visible=['billboard','effects','show','render'].includes(state.mode)&&!filmOpen;
     const app=document.querySelector('.app'),splitter=document.getElementById('timelineSplitter'),timeline=document.querySelector('.app>.bottom');
     app?.classList.toggle('lumen-show-timeline-hidden',!visible);
     splitter?.setAttribute('aria-hidden',String(!visible));
@@ -6641,6 +6641,119 @@ document.head.append(lumenFilmFixStylesV9);
     }
     return result;
   };
+})();
+
+
+(() => {
+  'use strict';
+
+  // Give the product its own camera-facing key light. It illuminates the package surface,
+  // while the environment background remains unchanged.
+  let lumenShowProductFaceLight=null;
+  const lumenApplyAtBeforeCameraProductLight=filmApplyAt;
+  filmApplyAt=function(time,showMode=false){
+    const result=lumenApplyAtBeforeCameraProductLight.call(this,time,showMode);
+    if(showMode&&renderer&&camera&&THREE){
+      if(!lumenShowProductFaceLight){
+        lumenShowProductFaceLight=new THREE.PointLight('#fff0d0',48,18,2);
+        lumenShowProductFaceLight.name='Show Product Face Key';
+        camera.add(lumenShowProductFaceLight);
+        lumenShowProductFaceLight.position.set(0,0,-1.15);
+      }
+      if(lumenShowProductFaceLight.parent!==camera)camera.add(lumenShowProductFaceLight);
+      lumenShowProductFaceLight.visible=true;
+      lumenShowProductFaceLight.intensity=48;
+      lumenShowProductFaceLight.distance=18;
+      lumenShowProductFaceLight.decay=2;
+      if(keyLight)keyLight.intensity=Math.max(Number(keyLight.intensity)||0,4.6);
+      if(fillLight){fillLight.position.copy(camera.position);fillLight.color.set('#fff5e3');fillLight.intensity=Math.max(Number(fillLight.intensity)||0,4.2);}
+      if(rimLight)rimLight.intensity=Math.max(Number(rimLight.intensity)||0,2.2);
+      renderer.toneMappingExposure=Math.max(Number(renderer.toneMappingExposure)||1,1.68);
+      for(const entry of filmBase?.materials||[]){
+        const material=entry.material;
+        if(material?.emissive&&material.color){material.emissive.copy(material.color).multiplyScalar(.24);material.emissiveIntensity=Math.max(Number(material.emissiveIntensity)||0,.9);material.needsUpdate=true;}
+      }
+    }else if(lumenShowProductFaceLight){
+      lumenShowProductFaceLight.visible=false;
+    }
+    return result;
+  };
+  const lumenRestoreFilmBaseBeforeFaceLight=filmRestoreBase;
+  filmRestoreBase=function(...args){const result=lumenRestoreFilmBaseBeforeFaceLight.apply(this,args);if(lumenShowProductFaceLight)lumenShowProductFaceLight.visible=false;return result;};
+
+  // Force the supported workspace list at the actual layout level as well as by class.
+  const lumenPreviousVisibilityWithDisplay=lumenSyncShowTimelineVisibility;
+  lumenSyncShowTimelineVisibility=function(...args){
+    const result=lumenPreviousVisibilityWithDisplay.apply(this,args);
+    const visible=['billboard','effects','show','render'].includes(state.mode)&&!filmOpen;
+    const timeline=document.querySelector('.app>.bottom'),splitter=document.getElementById('timelineSplitter');
+    if(timeline)timeline.style.display=visible?'':'none';
+    if(splitter)splitter.style.display=visible?'':'none';
+    return result;
+  };
+  lumenSyncShowTimelineVisibility();
+
+  // Handle category clicks before any old inline handler can consume or undo them.
+  document.addEventListener('click',event=>{
+    const target=event.target instanceof Element?event.target.closest('#filmTrackLabels .film-group-label[data-lumen-film-group]'):null;
+    if(!target||!filmOpen)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    const group=target.dataset.lumenFilmGroup,f=filmEnsureState();
+    if(!group)return;
+    const scroller=document.getElementById('filmTimeScroll'),labels=document.getElementById('filmTrackLabels');
+    const left=scroller?.scrollLeft??f.timelineView?.left??0,top=scroller?.scrollTop??f.timelineView?.top??0;
+    f.timelineView={left,top};
+    f.collapsed[group]=f.collapsed[group]!==true;
+    filmCommit();
+    requestAnimationFrame(()=>{
+      const next=document.getElementById('filmTimeScroll'),nextLabels=document.getElementById('filmTrackLabels');
+      if(next){next.scrollLeft=left;next.scrollTop=top;}
+      if(nextLabels)nextLabels.scrollTop=top;
+      filmEnsureState().timelineView={left,top};
+      lumenUpdateFilmPlayheadHeight();
+    });
+  },true);
+})();
+
+
+(() => {
+  'use strict';
+  const lumenTrackCollapseStyle=document.createElement('style');lumenTrackCollapseStyle.id='lumen-track-collapse-controls';
+  lumenTrackCollapseStyle.textContent=`
+    .track-label{box-sizing:border-box!important;gap:2px!important}
+    .track-label-heading{display:flex;align-items:center;gap:3px;width:100%;height:18px;min-width:0}
+    .track-label-heading .track-title{flex:1;min-width:0}
+    .track-collapse-button{flex:0 0 17px;width:17px;height:16px;padding:0;border:1px solid transparent;border-radius:3px;background:transparent;color:#a6aeb0;font:11px/1 Arial,sans-serif;cursor:pointer}
+    .track-collapse-button:hover,.track-collapse-button:focus-visible{border-color:#9c804e;background:#29241c;color:#f2d58f;outline:none}
+    .track-label.track-collapsed{height:24px!important;min-height:24px!important;padding-top:2px!important;padding-bottom:2px!important;gap:0!important}
+    .track-label.track-collapsed .track-tools{display:none!important}
+    .track-label.track-collapsed .track-label-heading{height:18px}
+  `;
+  document.head.append(lumenTrackCollapseStyle);
+  const lumenTrackLabelsBeforeCollapse=renderTrackLabels;
+  renderTrackLabels=function(...args){
+    const result=lumenTrackLabelsBeforeCollapse.apply(this,args);
+    const labels=document.getElementById('trackLabels');if(!labels)return result;
+    labels.querySelectorAll('.track-label').forEach(row=>{
+      const track=state.tracks.find(item=>item.id===row.dataset.trackId),title=row.querySelector('.track-title');
+      if(!track||!title)return;
+      row.classList.toggle('track-collapsed',!!track.collapsed);
+      let heading=row.querySelector('.track-label-heading');
+      if(!heading){heading=document.createElement('div');heading.className='track-label-heading';row.insertBefore(heading,title);heading.append(title);}
+      let toggle=heading.querySelector('.track-collapse-button');
+      if(!toggle){toggle=document.createElement('button');toggle.type='button';toggle.className='track-collapse-button';toggle.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        const current=state.tracks.find(item=>item.id===row.dataset.trackId);if(!current)return;
+        current.collapsed=!current.collapsed;changed(false);
+      });heading.prepend(toggle);}
+      toggle.textContent=track.collapsed?'▸':'▾';
+      toggle.title=track.collapsed?'Spur ausklappen':'Spur einklappen';
+      toggle.setAttribute('aria-label',track.collapsed?track.name+' ausklappen':track.name+' einklappen');
+      toggle.setAttribute('aria-expanded',String(!track.collapsed));
+    });
+    return result;
+  };
+  renderTrackLabels();
 })();
 
 </script>
